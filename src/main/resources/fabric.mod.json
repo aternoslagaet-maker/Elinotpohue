@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "elinotpohue",
+	"version": "${version}",
+	"name": "Elinotpohue",
+	"description": "Client-side server resource pack cache: SHA-1 reuse, no re-downloads, delta overlays.",
+	"authors": [],
+	"contact": {},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"org.example.ronin.ElinotpohueMod"
+		],
+		"client": [
+			"org.example.ronin.client.ElinotpohueClient"
+		]
+	},
+	"mixins": [
+		"elinotpohue.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
