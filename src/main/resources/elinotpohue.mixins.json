@@ -4,7 +4,11 @@
 	"package": "org.example.ronin.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [],
-	"client": [],
+	"client": [
+		"ClientCommonNetworkHandlerMixin",
+		"ServerResourcePackManagerMixin",
+		"PackEntryAccessor"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	}
