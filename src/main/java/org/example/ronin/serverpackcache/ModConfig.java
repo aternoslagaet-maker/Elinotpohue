@@ -19,6 +19,7 @@ public class ModConfig {
 	public boolean autoAcceptUpdates = false;
 	public boolean overlayEnabled = true;
 	public boolean showPreviewBeforeApply = false;
+	public boolean forceCustomItemParticles = true;
 	public int keepVersions = 3;
 
 	public static ModConfig get() {

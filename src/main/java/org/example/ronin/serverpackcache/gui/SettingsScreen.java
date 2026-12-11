@@ -30,26 +30,43 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		listHeight = height - LIST_Y - 60;
-		int buttonWidth = 150;
+		listHeight = height - LIST_Y - 88;
+		int columns = 4;
+		int slotWidth = Math.max(96, (width - 20) / columns);
+		int row1 = height - 56;
+		int row2 = height - 30;
 
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Авто-принятие обновлений: ", ModConfig.get().autoAcceptUpdates), button -> {
+		addDrawableChild(ButtonWidget.builder(toggleLabel("Авто-обновления: ", ModConfig.get().autoAcceptUpdates), button -> {
 			ModConfig.get().autoAcceptUpdates = !ModConfig.get().autoAcceptUpdates;
 			ModConfig.get().save();
-			button.setMessage(toggleLabel("Авто-принятие обновлений: ", ModConfig.get().autoAcceptUpdates));
-		}).dimensions(LIST_X, height - 30, 190, 20).build());
+			button.setMessage(toggleLabel("Авто-обновления: ", ModConfig.get().autoAcceptUpdates));
+		}).dimensions(10, row1, slotWidth - 8, 20).build());
 
 		addDrawableChild(ButtonWidget.builder(toggleLabel("Дельта-оверлей: ", ModConfig.get().overlayEnabled), button -> {
 			ModConfig.get().overlayEnabled = !ModConfig.get().overlayEnabled;
 			ModConfig.get().save();
 			button.setMessage(toggleLabel("Дельта-оверлей: ", ModConfig.get().overlayEnabled));
-		}).dimensions(LIST_X + 200, height - 30, 160, 20).build());
+		}).dimensions(10 + slotWidth, row1, slotWidth - 8, 20).build());
 
 		addDrawableChild(ButtonWidget.builder(toggleLabel("Предпросмотр: ", ModConfig.get().showPreviewBeforeApply), button -> {
 			ModConfig.get().showPreviewBeforeApply = !ModConfig.get().showPreviewBeforeApply;
 			ModConfig.get().save();
 			button.setMessage(toggleLabel("Предпросмотр: ", ModConfig.get().showPreviewBeforeApply));
-		}).dimensions(LIST_X + 370, height - 30, 160, 20).build());
+		}).dimensions(10 + 2 * slotWidth, row1, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(toggleLabel("Частицы поверх запрета: ", ModConfig.get().forceCustomItemParticles), button -> {
+			ModConfig.get().forceCustomItemParticles = !ModConfig.get().forceCustomItemParticles;
+			ModConfig.get().save();
+			button.setMessage(toggleLabel("Частицы поверх запрета: ", ModConfig.get().forceCustomItemParticles));
+		}).dimensions(10 + 3 * slotWidth, row1, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(Text.literal("Частицы..."), button -> {
+			client.setScreen(new ParticleScreen(this));
+		}).dimensions(10, row2, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур..."), button -> {
+			client.setScreen(new EditorListScreen(this, currentServerKey()));
+		}).dimensions(10 + slotWidth, row2, slotWidth - 8, 20).build());
 
 		addDrawableChild(ButtonWidget.builder(Text.literal("Предпросмотр обновления"), button -> {
 			String key = currentServerKey();
@@ -57,10 +74,12 @@ public class SettingsScreen extends Screen {
 			if (key != null && cache.loadDiffManifest(key).isPresent()) {
 				String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
 				client.setScreen(new DiffScreen(this, client, key, packId != null ? java.util.UUID.fromString(packId) : java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+			} else if (client.player != null) {
+				client.player.sendMessage(Text.literal("Нет сохранённого diff для выбранного сервера."), false);
 			}
-		}).dimensions(width - 520, height - 30, 170, 20).build());
+		}).dimensions(10 + 2 * slotWidth, row2, slotWidth - 8, 20).build());
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш сервера"), button -> {
+		addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш"), button -> {
 			String key = currentServerKey();
 
 			if (key != null) {
@@ -73,17 +92,10 @@ public class SettingsScreen extends Screen {
 				servers = cache.listServers();
 				selected = -1;
 			}
-		}).dimensions(width - 340, LIST_Y + listHeight + 6, 160, 20).build());
+		}).dimensions(10 + 3 * slotWidth - 88, row2, 80, 20).build());
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Частицы..."), button -> {
-			client.setScreen(new ParticleScreen(this));
-		}).dimensions(width - 340, height - 30, 100, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур..."), button -> {
-			client.setScreen(new EditorListScreen(this, currentServerKey()));
-		}).dimensions(width - 230, height - 30, 120, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close()).dimensions(width - 100, height - 30, 80, 20).build());
+		addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
+			.dimensions(width - 88, row2, 80, 20).build());
 	}
 
 	private Text toggleLabel(String prefix, boolean value) {

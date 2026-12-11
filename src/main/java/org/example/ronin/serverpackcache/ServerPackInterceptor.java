@@ -38,24 +38,30 @@ public final class ServerPackInterceptor {
 		String url = packet.url();
 
 		if (!isHttpUrl(url)) {
+			ElinotpohueLogger.LOGGER.info("Pack URL is not http(s), skipping cache: {}", url);
 			return false;
 		}
 
 		if (serverInfo == null || serverInfo.getResourcePackPolicy() == ServerInfo.ResourcePackPolicy.DISABLED) {
+			ElinotpohueLogger.LOGGER.info("No server info or pack policy DISABLED, skipping cache");
 			return false;
 		}
 
-		String serverKey = ServerPackCacheState.currentServerKey();
+		String serverKey = keyFor(serverInfo) != null ? keyFor(serverInfo) : ServerPackCacheState.currentServerKey();
 
 		if (serverKey == null) {
+			ElinotpohueLogger.LOGGER.info("No server key available, skipping cache");
 			return false;
 		}
 
 		String sha = HashUtil.normalizeSha1(packet.hash());
 		UUID packId = packet.id();
 		ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElse(null);
+		ElinotpohueLogger.LOGGER.info("Pack send: serverKey={}, sha={}, url={}, cachedBase={}, cachedLatest={}",
+			serverKey, sha, url, meta != null ? meta.baseSha1 : null, meta != null ? meta.latestSha1 : null);
 
 		if (meta == null || meta.baseSha1 == null || !Files.isRegularFile(CACHE.basePath(serverKey))) {
+			ElinotpohueLogger.LOGGER.info("No cached base pack, using vanilla download (it will be cached)");
 			return false;
 		}
 
@@ -64,6 +70,7 @@ public final class ServerPackInterceptor {
 			|| (sha == null && meta.url != null && meta.url.equals(url));
 
 		if (!packId.equals(meta.basePackId) && !knownContent) {
+			ElinotpohueLogger.LOGGER.info("Unknown pack id {} and no content match, using vanilla download", packId);
 			return false;
 		}
 
@@ -74,9 +81,12 @@ public final class ServerPackInterceptor {
 				ElinotpohueLogger.LOGGER.warn("Failed to update base pack id", e);
 			}
 
+			ElinotpohueLogger.LOGGER.info("CACHE HIT: applying local pack {} without downloading", serverKey);
 			MinecraftClient.getInstance().execute(() -> applyCached(client, serverKey, packId));
 			return true;
 		}
+
+		ElinotpohueLogger.LOGGER.info("New pack version detected (sha={} vs latest={})", sha, knownSha);
 
 		if (ModConfig.get().autoAcceptUpdates) {
 			startUpdateDownload(client, serverKey, packId, sha, url, connection);
@@ -119,6 +129,26 @@ public final class ServerPackInterceptor {
 		String editorSha = CACHE.editorOverlaySha1(serverKey);
 		String seed = "elinotpohue/editor/" + serverKey + "/" + (editorSha != null ? editorSha : "none");
 		return UUID.nameUUIDFromBytes(seed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+	}
+
+	public static void removeEditorOverlay(MinecraftClient client, String serverKey) {
+		try {
+			client.getServerResourcePackProvider().remove(editorOverlayId(serverKey));
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to remove editor overlay pack", e);
+		}
+	}
+
+	public static void applyEditorOverlay(MinecraftClient client, String serverKey) {
+		try {
+			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+			CACHE.findEditorOverlay(serverKey).ifPresent(overlay ->
+				loader.addResourcePack(editorOverlayId(serverKey), overlay)
+			);
+			ElinotpohueLogger.LOGGER.info("Re-applied editor overlay for {}", serverKey);
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.error("Failed to apply editor overlay", e);
+		}
 	}
 
 	private static void showUpdateDialog(MinecraftClient client, String serverKey, UUID packId, String sha, String url, ClientConnection connection) {
@@ -273,12 +303,14 @@ public final class ServerPackInterceptor {
 		String serverKey = ServerPackCacheState.currentServerKey();
 
 		if (serverKey == null) {
+			ElinotpohueLogger.LOGGER.warn("Vanilla pack download finished but no server key is known, not caching");
 			return;
 		}
 
 		try {
 			String effectiveSha = shaFromServer != null ? shaFromServer : HashUtil.sha1Hex(downloadedFile);
 			ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElse(null);
+			ElinotpohueLogger.LOGGER.info("Caching vanilla download for {}: sha={}", serverKey, effectiveSha);
 
 			if (meta != null && effectiveSha.equals(meta.baseSha1)) {
 				CACHE.updateBasePackId(serverKey, packId.toString());
@@ -311,6 +343,10 @@ public final class ServerPackInterceptor {
 		}
 
 		return headers;
+	}
+
+	private static String keyFor(ServerInfo info) {
+		return ServerPackCacheState.keyFor(info);
 	}
 
 	private static boolean isHttpUrl(String url) {

@@ -29,30 +29,44 @@ public final class ParticleItemFilter {
 	public record CachedKey(int tick, String key, String displayName) {
 	}
 
-	public static boolean shouldCancel(double x, double y, double z) {
+	public enum Decision {
+		ALLOW,
+		CANCEL,
+		FORCE_SPAWN
+	}
+
+	public static Decision decide(double x, double y, double z) {
 		MinecraftClient client = MinecraftClient.getInstance();
 		String serverKey = ServerPackCacheState.currentServerKey();
 
 		if (serverKey == null || client.world == null) {
-			return false;
+			return Decision.ALLOW;
 		}
+
+		boolean forceEnabled = org.example.ronin.serverpackcache.ModConfig.get().forceCustomItemParticles;
 
 		if (current == null || !serverKey.equals(currentServerKey)) {
 			current = ParticleSettings.load(serverKey);
 			currentServerKey = serverKey;
 		}
 
-		if (!current.isFilterEnabled()) {
-			return false;
-		}
+		boolean filterEnabled = current.isFilterEnabled();
 
 		String attributed = attribute(client, x, y, z);
 
 		if (attributed == null) {
-			return false;
+			return Decision.ALLOW;
 		}
 
-		return current.isDisabled(attributed);
+		if (filterEnabled && current.isDisabled(attributed)) {
+			return Decision.CANCEL;
+		}
+
+		return forceEnabled ? Decision.FORCE_SPAWN : Decision.ALLOW;
+	}
+
+	public static boolean shouldCancel(double x, double y, double z) {
+		return decide(x, y, z) == Decision.CANCEL;
 	}
 
 	private static String currentServerKey;

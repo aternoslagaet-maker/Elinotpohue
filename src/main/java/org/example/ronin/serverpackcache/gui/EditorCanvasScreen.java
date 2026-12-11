@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.text.Text;
@@ -18,26 +19,31 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class EditorCanvasScreen extends Screen {
-	private static final int[] PALETTE = {
-		0xFFFFFFFF, 0xFFC0C0C0, 0xFF808080, 0xFF404040, 0xFF000000,
-		0xFFFF4040, 0xFFFF8080, 0xFFFFC0A0, 0xFFFFD700, 0xFFFFFF00,
-		0xFF80FF00, 0xFF00FF00, 0xFF00C040, 0xFF00FFFF, 0xFF0080FF,
-		0xFF0000FF, 0xFF8000FF, 0xFFFF00FF, 0xFFFF80C0, 0xFF804000,
-		0xFF8B4513, 0xFFF4A460, 0xFFF5DEB3, 0xFF704214
-	};
+	private static final int PALETTE_RADIUS = 48;
+	private static final int MAX_BRUSH = 16;
 
 	private final Screen parent;
 	private final String serverKey;
 	private final String texturePath;
 	private final ServerPackCache cache = new ServerPackCache();
 	private NativeImage canvas;
-	private int selectedColor = 0;
+	private int brushColor = 0xFFFF4040;
+	private int brushSize = 1;
+	private boolean eraseMode = false;
+	private boolean strokeErase = false;
+	private boolean painting = false;
+	private String statusMessage = null;
+	private int paletteCenterX;
+	private int paletteCenterY;
 	private int canvasX;
 	private int canvasY;
 	private int scale = 8;
-	private boolean painting = false;
-	private boolean erase = false;
-	private String statusMessage = null;
+
+	private NativeImageBackedTextureHolder canvasTexture;
+	private boolean canvasDirty = true;
+
+	private record NativeImageBackedTextureHolder(Identifier id) {
+	}
 
 	public EditorCanvasScreen(Screen parent, String serverKey, String texturePath) {
 		super(Text.literal("Elinotpohue — Редактор текстур"));
@@ -62,18 +68,59 @@ public class EditorCanvasScreen extends Screen {
 			}
 		}
 
-		scale = Math.max(2, Math.min(16, (height - 140) / Math.max(1, Math.max(canvas.getWidth(), canvas.getHeight()))));
-		canvasX = 20;
-		canvasY = 50;
+		paletteCenterX = width - PALETTE_RADIUS - 50;
+		paletteCenterY = 60 + PALETTE_RADIUS;
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить и применить"), button -> saveAndApply()).dimensions(20, height - 30, 160, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Откатить текстуру"), button -> revert()).dimensions(190, height - 30, 140, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Импорт PNG..."), button -> importPng()).dimensions(340, height - 30, 120, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> close()).dimensions(width - 100, height - 30, 80, 20).build());
+		int columnWidth = Math.max(110, (width - 30) / 4);
+		int bottom = height - 28;
+		addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить и применить"), button -> saveAndApply())
+			.dimensions(15, bottom, columnWidth - 12, 20).build());
+		addDrawableChild(ButtonWidget.builder(Text.literal("Откатить текстуру"), button -> revert())
+			.dimensions(15 + columnWidth, bottom, columnWidth - 12, 20).build());
+		addDrawableChild(ButtonWidget.builder(Text.literal("Импорт PNG..."), button -> importPng())
+			.dimensions(15 + 2 * columnWidth, bottom, columnWidth - 12, 20).build());
+		addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> close())
+			.dimensions(15 + 3 * columnWidth, bottom, columnWidth - 12, 20).build());
+
+		addDrawableChild(new SliderWidget(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 16,
+			PALETTE_RADIUS * 2, 18, Text.literal("Кисть: " + brushSize), (brushSize - 1) / (double) (MAX_BRUSH - 1)) {
+			@Override
+			protected void updateMessage() {
+				setMessage(Text.literal("Кисть: " + brushSize));
+			}
+
+			@Override
+			protected void applyValue() {
+				brushSize = 1 + (int) Math.round(value * (MAX_BRUSH - 1));
+			}
+		});
+
+		addDrawableChild(ButtonWidget.builder(eraserLabel(), button -> {
+			eraseMode = !eraseMode;
+			button.setMessage(eraserLabel());
+		}).dimensions(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 40, PALETTE_RADIUS * 2, 20).build());
+
+		layoutCanvas();
+	}
+
+	private Text eraserLabel() {
+		return Text.literal(eraseMode ? "Стирка: ВКЛ" : "Стирка: выкл");
+	}
+
+	private void layoutCanvas() {
+		int availableWidth = paletteCenterX - PALETTE_RADIUS - 40 - 20;
+		int availableHeight = height - 130;
+		int maxScaleX = Math.max(1, availableWidth / Math.max(1, canvas.getWidth()));
+		int maxScaleY = Math.max(1, availableHeight / Math.max(1, canvas.getHeight()));
+		scale = Math.max(1, Math.min(16, Math.min(maxScaleX, maxScaleY)));
+		canvasX = 20;
+		canvasY = 48;
 	}
 
 	private void saveAndApply() {
 		try {
+			ServerPackInterceptor.removeEditorOverlay(client, serverKey);
+
 			byte[] pngBytes = canvasPng();
 			Map<String, byte[]> entries = new LinkedHashMap<>();
 
@@ -94,7 +141,7 @@ public class EditorCanvasScreen extends Screen {
 			entries.put(texturePath, pngBytes);
 			entries.put("pack.mcmeta", packMcmeta());
 			cache.writeEditorOverlay(serverKey, entries);
-			ServerPackInterceptor.applyCached(client, serverKey, java.util.UUID.nameUUIDFromBytes(serverKey.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+			ServerPackInterceptor.applyEditorOverlay(client, serverKey);
 			statusMessage = "Сохранено в редакторный оверлей и применено";
 		} catch (Exception e) {
 			org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to save texture", e);
@@ -131,6 +178,7 @@ public class EditorCanvasScreen extends Screen {
 				return;
 			}
 
+			ServerPackInterceptor.removeEditorOverlay(client, serverKey);
 			Map<String, byte[]> entries = new LinkedHashMap<>();
 
 			try (var zip = new java.util.zip.ZipFile(cache.editorOverlayPath(serverKey).toFile())) {
@@ -151,9 +199,11 @@ public class EditorCanvasScreen extends Screen {
 				cache.writeEditorOverlay(serverKey, entries);
 			}
 
-			ServerPackInterceptor.applyCached(client, serverKey, java.util.UUID.nameUUIDFromBytes(serverKey.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+			ServerPackInterceptor.applyEditorOverlay(client, serverKey);
 			byte[] bytes = cache.readMergedEntry(serverKey, texturePath).orElse(null);
 			canvas = bytes != null ? NativeImage.read(new ByteArrayInputStream(bytes)) : new NativeImage(16, 16, true);
+			canvasDirty = true;
+			layoutCanvas();
 			statusMessage = "Текстура откатилась к базовой версии";
 		} catch (Exception e) {
 			org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to revert texture", e);
@@ -176,7 +226,8 @@ public class EditorCanvasScreen extends Screen {
 					try {
 						NativeImage image = NativeImage.read(new ByteArrayInputStream(bytes));
 						canvas = image;
-						scale = Math.max(2, Math.min(16, (height - 140) / Math.max(1, Math.max(canvas.getWidth(), canvas.getHeight()))));
+						canvasDirty = true;
+						layoutCanvas();
 						statusMessage = "Импортировано " + image.getWidth() + "x" + image.getHeight();
 					} catch (Exception e) {
 						statusMessage = "Не удалось прочитать PNG";
@@ -189,52 +240,110 @@ public class EditorCanvasScreen extends Screen {
 	}
 
 	private void paintAt(double mouseX, double mouseY) {
-		int px = (int) ((mouseX - canvasX) / scale);
-		int py = (int) ((mouseY - canvasY) / scale);
+		boolean eraseNow = eraseMode || strokeErase;
+		int centerX = (int) ((mouseX - canvasX) / scale);
+		int centerY = (int) ((mouseY - canvasY) / scale);
+		int radius = brushSize / 2;
+		double radiusSq = Math.max(0.5, brushSize * brushSize / 4.0);
 
-		if (px < 0 || py < 0 || px >= canvas.getWidth() || py >= canvas.getHeight()) {
-			return;
+		for (int py = centerY - radius; py <= centerY + radius; py++) {
+			for (int px = centerX - radius; px <= centerX + radius; px++) {
+				if (px < 0 || py < 0 || px >= canvas.getWidth() || py >= canvas.getHeight()) {
+					continue;
+				}
+
+				double dx = px - centerX + (brushSize % 2 == 0 ? 0.5 : 0.0);
+				double dy = py - centerY + (brushSize % 2 == 0 ? 0.5 : 0.0);
+
+				if (dx * dx + dy * dy > radiusSq) {
+					continue;
+				}
+
+				canvas.setColorArgb(px, py, eraseNow ? 0x00000000 : brushColor);
+			}
 		}
 
-		canvas.setColorArgb(px, py, erase ? 0x00000000 : PALETTE[selectedColor]);
+		canvasDirty = true;
 	}
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, "Редактор: " + texturePath, width / 2, 15, UiHelper.HEADER_COLOR);
-		context.drawCenteredTextWithShadow(textRenderer, "ЛКМ — рисовать, ПКМ — стирать", width / 2, 28, UiHelper.DIM_TEXT_COLOR);
+		context.drawCenteredTextWithShadow(textRenderer, "Редактор: " + trim(texturePath, width - 300), width / 2, 12, UiHelper.HEADER_COLOR);
+		context.drawTextWithShadow(textRenderer, "ЛКМ — рисовать, ПКМ — стирать", 20, 28, UiHelper.DIM_TEXT_COLOR);
 
-		drawCheckerboard(context, canvasX, canvasY, canvas.getWidth() * scale, canvas.getHeight() * scale);
+		int canvasWidth = canvas.getWidth() * scale;
+		int canvasHeight = canvas.getHeight() * scale;
+		drawCheckerboard(context, canvasX, canvasY, canvasWidth, canvasHeight);
 		renderCanvas(context, canvasX, canvasY, scale);
+		drawFrame(context, canvasX - 1, canvasY - 1, canvasWidth + 2, canvasHeight + 2, UiHelper.BORDER_COLOR);
+		context.drawTextWithShadow(textRenderer, canvas.getWidth() + "x" + canvas.getHeight() + " (x" + scale + ")", canvasX, canvasY + canvasHeight + 4, UiHelper.DIM_TEXT_COLOR);
 
-		int paletteX = canvasX + canvas.getWidth() * scale + 30;
-		int paletteY = canvasY;
-
-		for (int i = 0; i < PALETTE.length; i++) {
-			int column = i % 4;
-			int row = i / 4;
-			int x = paletteX + column * 26;
-			int y = paletteY + row * 26;
-			context.fill(x, y, x + 22, y + 22, PALETTE[i]);
-			drawBorder(context, x, y, 22, 22, i == selectedColor ? 0xFFFFFFFF : UiHelper.BORDER_COLOR);
-		}
-
-		int eraserY = paletteY + (PALETTE.length + 3) / 4 * 26;
-		context.fill(paletteX, eraserY, paletteX + 22, eraserY + 22, 0x00000000);
-		drawBorder(context, paletteX, eraserY, 22, 22, selectedColor == -1 ? 0xFFFFFFFF : UiHelper.BORDER_COLOR);
-		context.drawTextWithShadow(textRenderer, "стир.", paletteX + 26, eraserY + 7, UiHelper.DIM_TEXT_COLOR);
+		renderPalette(context, mouseX, mouseY);
 
 		if (statusMessage != null) {
-			context.drawTextWithShadow(textRenderer, statusMessage, canvasX, height - 48, 0xFF80FF80);
+			context.drawTextWithShadow(textRenderer, statusMessage, 20, height - 44, 0xFF80FF80);
 		}
 	}
 
-	private void drawBorder(DrawContext context, int x, int y, int width, int height, int color) {
+	private void renderPalette(DrawContext context, int mouseX, int mouseY) {
+		context.drawCenteredTextWithShadow(textRenderer, "Цвет", paletteCenterX, paletteCenterY - PALETTE_RADIUS - 14, UiHelper.DIM_TEXT_COLOR);
+
+		for (int ring = 1; ring <= 4; ring++) {
+			double radius = PALETTE_RADIUS * ring / 4.0;
+
+			for (int angle = 0; angle < 360; angle += 10) {
+				double rad = Math.toRadians(angle);
+				int x = paletteCenterX + (int) Math.round(Math.cos(rad) * radius);
+				int y = paletteCenterY + (int) Math.round(Math.sin(rad) * radius);
+				context.fill(x - 2, y - 2, x + 2, y + 2, hsvColor(angle / 360.0, ring / 4.0));
+			}
+		}
+
+		context.fill(paletteCenterX - 2, paletteCenterY - 2, paletteCenterX + 2, paletteCenterY + 2, 0xFFFFFFFF);
+		drawFrame(context, paletteCenterX - PALETTE_RADIUS - 1, paletteCenterY - PALETTE_RADIUS - 1,
+			PALETTE_RADIUS * 2 + 2, PALETTE_RADIUS * 2 + 2, UiHelper.BORDER_COLOR);
+
+		context.drawTextWithShadow(textRenderer, "Сейчас:", paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 4, UiHelper.DIM_TEXT_COLOR);
+		int swatchX = paletteCenterX + 4;
+		context.fill(swatchX, paletteCenterY + PALETTE_RADIUS + 2, swatchX + 20, paletteCenterY + PALETTE_RADIUS + 16, eraseMode ? 0x00000000 : brushColor);
+		drawFrame(context, swatchX, paletteCenterY + PALETTE_RADIUS + 2, 20, 14, UiHelper.BORDER_COLOR);
+	}
+
+	private static void drawFrame(DrawContext context, int x, int y, int width, int height, int color) {
 		context.fill(x, y, x + width, y + 1, color);
 		context.fill(x, y + height - 1, x + width, y + height, color);
 		context.fill(x, y, x + 1, y + height, color);
 		context.fill(x + width - 1, y, x + width, y + height, color);
+	}
+
+	private static int hsvColor(double hue, double saturation) {
+		double v = 1.0;
+		double c = v * saturation;
+		double x = c * (1 - Math.abs((hue * 6) % 2 - 1));
+		double m = v - c;
+		double r;
+		double g;
+		double b;
+
+		if (hue < 1.0 / 6.0) {
+			r = c; g = x; b = 0;
+		} else if (hue < 2.0 / 6.0) {
+			r = x; g = c; b = 0;
+		} else if (hue < 3.0 / 6.0) {
+			r = 0; g = c; b = x;
+		} else if (hue < 4.0 / 6.0) {
+			r = 0; g = x; b = c;
+		} else if (hue < 5.0 / 6.0) {
+			r = x; g = 0; b = c;
+		} else {
+			r = c; g = 0; b = x;
+		}
+
+		int ri = (int) Math.round((r + m) * 255);
+		int gi = (int) Math.round((g + m) * 255);
+		int bi = (int) Math.round((b + m) * 255);
+		return 0xFF000000 | (ri << 16) | (gi << 8) | bi;
 	}
 
 	private void renderCanvas(DrawContext context, int x, int y, int scale) {
@@ -244,11 +353,6 @@ public class EditorCanvasScreen extends Screen {
 			context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, holder.id(), x, y, 0.0f, 0.0f,
 				canvas.getWidth() * scale, canvas.getHeight() * scale, canvas.getWidth() * scale, canvas.getHeight() * scale);
 		}
-	}
-
-	private NativeImageBackedTextureHolder canvasTexture;
-
-	private record NativeImageBackedTextureHolder(Identifier id) {
 	}
 
 	private NativeImageBackedTextureHolder uploadCanvas() {
@@ -285,40 +389,26 @@ public class EditorCanvasScreen extends Screen {
 		}
 	}
 
-	private boolean canvasDirty = true;
-
 	@Override
 	public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-		int button = click.button();
-		int paletteX = canvasX + canvas.getWidth() * scale + 30;
-		int paletteY = canvasY;
+		int dx = (int) click.x() - paletteCenterX;
+		int dy = (int) click.y() - paletteCenterY;
 
-		for (int i = 0; i < PALETTE.length; i++) {
-			int column = i % 4;
-			int row = i / 4;
-			int x = paletteX + column * 26;
-			int y = paletteY + row * 26;
-
-			if (UiHelper.inRect(click.x(), click.y(), x, y, 22, 22)) {
-				selectedColor = i;
-				erase = false;
-				return true;
-			}
-		}
-
-		int eraserY = paletteY + (PALETTE.length + 3) / 4 * 26;
-
-		if (UiHelper.inRect(click.x(), click.y(), paletteX, eraserY, 22, 22)) {
-			selectedColor = -1;
-			erase = true;
+		if (dx * dx + dy * dy <= PALETTE_RADIUS * PALETTE_RADIUS) {
+			double distance = Math.sqrt(dx * dx + dy * dy) / (double) PALETTE_RADIUS;
+			double hue = (Math.toDegrees(Math.atan2(dy, dx)) + 360.0) % 360.0 / 360.0;
+			brushColor = distance < 0.08 ? 0xFFFFFFFF : hsvColor(hue, distance);
+			eraseMode = false;
 			return true;
 		}
 
-		if (UiHelper.inRect(click.x(), click.y(), canvasX, canvasY, canvas.getWidth() * scale, canvas.getHeight() * scale)) {
+		int canvasWidth = canvas.getWidth() * scale;
+		int canvasHeight = canvas.getHeight() * scale;
+
+		if (UiHelper.inRect(click.x(), click.y(), canvasX, canvasY, canvasWidth, canvasHeight)) {
 			painting = true;
-			erase = button == 1;
+			strokeErase = click.button() == 1;
 			paintAt(click.x(), click.y());
-			canvasDirty = true;
 			return true;
 		}
 
@@ -329,7 +419,6 @@ public class EditorCanvasScreen extends Screen {
 	public boolean mouseDragged(net.minecraft.client.gui.Click click, double offsetX, double offsetY) {
 		if (painting) {
 			paintAt(click.x(), click.y());
-			canvasDirty = true;
 			return true;
 		}
 
@@ -339,9 +428,9 @@ public class EditorCanvasScreen extends Screen {
 	@Override
 	public boolean mouseReleased(net.minecraft.client.gui.Click click) {
 		painting = false;
+		strokeErase = false;
 		return super.mouseReleased(click);
 	}
-
 
 	private void drawCheckerboard(DrawContext context, int x, int y, int width, int height) {
 		for (int cy = 0; cy * 8 < height; cy++) {
@@ -350,6 +439,18 @@ public class EditorCanvasScreen extends Screen {
 				context.fill(x + cx * 8, y + cy * 8, Math.min(x + cx * 8 + 8, x + width), Math.min(y + cy * 8 + 8, y + height), color);
 			}
 		}
+	}
+
+	private String trim(String text, int maxWidth) {
+		if (textRenderer.getWidth(text) <= maxWidth) {
+			return text;
+		}
+
+		while (text.length() > 3 && textRenderer.getWidth(text + "...") > maxWidth) {
+			text = text.substring(1);
+		}
+
+		return "..." + text;
 	}
 
 	@Override

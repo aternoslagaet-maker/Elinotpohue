@@ -71,6 +71,7 @@ public class ParticleScreen extends Screen {
 		}
 
 		context.drawCenteredTextWithShadow(textRenderer, "Клик по предмету — вкл/выкл его частицы. Настройки хранятся per-server.", width / 2, 32, UiHelper.DIM_TEXT_COLOR);
+		context.drawCenteredTextWithShadow(textRenderer, "Тумблер «Частицы поверх запрета» в настройках принудительно включает частицы кастомных предметов (например, поверх Helium).", width / 2, 44, UiHelper.DIM_TEXT_COLOR);
 		UiHelper.drawPanel(context, LIST_X, LIST_Y, width - 2 * LIST_X, listHeight);
 
 		if (itemKeys.isEmpty()) {

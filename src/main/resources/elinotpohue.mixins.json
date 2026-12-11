@@ -6,9 +6,11 @@
 	"mixins": [],
 	"client": [
 		"ClientCommonNetworkHandlerMixin",
+		"ClientCommonNetworkHandlerAccessor",
 		"ServerResourcePackManagerMixin",
 		"PackEntryAccessor",
-		"ParticleManagerMixin"
+		"ParticleManagerMixin",
+		"ParticleManagerInvoker"
 	],
 	"injectors": {
 		"defaultRequire": 1
