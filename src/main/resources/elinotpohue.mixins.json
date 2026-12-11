@@ -7,7 +7,8 @@
 	"client": [
 		"ClientCommonNetworkHandlerMixin",
 		"ServerResourcePackManagerMixin",
-		"PackEntryAccessor"
+		"PackEntryAccessor",
+		"ParticleManagerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -97,6 +97,10 @@ public final class ServerPackInterceptor {
 				loader.addResourcePack(overlayId(serverKey), overlay)
 			);
 
+			CACHE.findEditorOverlay(serverKey).ifPresent(editorOverlay ->
+				loader.addResourcePack(editorOverlayId(serverKey), editorOverlay)
+			);
+
 			ElinotpohueLogger.LOGGER.info("Applied cached server pack for {} without downloading", serverKey);
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.error("Failed to apply cached server pack", e);
@@ -106,6 +110,12 @@ public final class ServerPackInterceptor {
 	public static UUID overlayId(String serverKey) {
 		String overlaySha = CACHE.overlaySha1(serverKey);
 		String seed = "elinotpohue/overlay/" + serverKey + "/" + (overlaySha != null ? overlaySha : "none");
+		return UUID.nameUUIDFromBytes(seed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+	}
+
+	public static UUID editorOverlayId(String serverKey) {
+		String editorSha = CACHE.editorOverlaySha1(serverKey);
+		String seed = "elinotpohue/editor/" + serverKey + "/" + (editorSha != null ? editorSha : "none");
 		return UUID.nameUUIDFromBytes(seed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 	}
 
@@ -165,6 +175,7 @@ public final class ServerPackInterceptor {
 				temp = null;
 
 				String note;
+				boolean previewAfterDownload = ModConfig.get().showPreviewBeforeApply;
 
 				if (!hadBase) {
 					CACHE.promoteVersionToBase(serverKey, packId.toString(), effectiveSha);
@@ -179,13 +190,26 @@ public final class ServerPackInterceptor {
 					CACHE.promoteVersionToBase(serverKey, packId.toString(), effectiveSha);
 					CACHE.clearOverlay(serverKey);
 					note = "";
+					previewAfterDownload = false;
 				}
 
+				final boolean openPreview = previewAfterDownload;
+				String finalNote = note;
+
 				MinecraftClient.getInstance().execute(() -> {
+					if (openPreview) {
+						if (client.player != null) {
+							client.player.sendMessage(Text.literal("Серверный пак обновлён" + finalNote + " — открываю предпросмотр"), false);
+						}
+
+						client.setScreen(new org.example.ronin.serverpackcache.gui.DiffScreen(null, client, serverKey, packId));
+						return;
+					}
+
 					applyCached(client, serverKey, packId);
 
 					if (client.player != null) {
-						client.player.sendMessage(Text.literal("Серверный пак обновлён" + note), false);
+						client.player.sendMessage(Text.literal("Серверный пак обновлён" + finalNote), false);
 					}
 				});
 			} catch (Exception e) {
@@ -213,13 +237,14 @@ public final class ServerPackInterceptor {
 
 	private static boolean buildOverlay(String serverKey, String effectiveSha) {
 		try {
-			OverlayBuilder.Result result = OverlayBuilder.build(
-				CACHE.basePath(serverKey),
-				CACHE.versionsDir(serverKey).resolve(effectiveSha + ".zip"),
-				CACHE.overlayPath(serverKey)
-			);
-			String overlaySha = HashUtil.sha1Hex(result.overlayPath());
-			CACHE.saveOverlayMeta(serverKey, overlaySha, result.stats().changedFiles(), result.stats().changedBytes());
+			CACHE.rebuildOverlay(serverKey, null);
+			DiffManifest manifest = DiffManifest.load(CACHE.diffManifestPath(serverKey));
+
+			if (manifest == null || !effectiveSha.equals(manifest.latestSha1())) {
+				OverlayBuilder.DiffReport report = OverlayBuilder.diff(CACHE.basePath(serverKey), CACHE.versionsDir(serverKey).resolve(effectiveSha + ".zip"));
+				CACHE.saveDiffManifest(serverKey, new DiffManifest(CACHE.readMeta(serverKey).map(meta -> meta.baseSha1).orElse(null), effectiveSha, report.entries()));
+			}
+
 			return true;
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.warn("Failed to build overlay, falling back to full pack", e);

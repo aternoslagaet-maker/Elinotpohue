@@ -2,15 +2,14 @@ package org.example.ronin.serverpackcache;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -23,13 +22,14 @@ public final class OverlayBuilder {
 	private OverlayBuilder() {
 	}
 
-	public record DiffStats(int changedFiles, long changedBytes, int totalFiles) {
+	public record DiffReport(List<ServerPackCache.DiffEntry> entries, long changedBytes) {
 	}
 
-	public record Result(Path overlayPath, DiffStats stats) {
+	public record Result(Path overlayPath, int fileCount, long bytes) {
 	}
+
 	public static Map<String, String> entryHashes(Path zip) throws IOException {
-		Map<String, String> hashes = new HashMap<>();
+		Map<String, String> hashes = new java.util.HashMap<>();
 
 		try (ZipFile file = new ZipFile(zip.toFile())) {
 			Enumeration<? extends ZipEntry> entries = file.entries();
@@ -59,31 +59,66 @@ public final class OverlayBuilder {
 		return hashes;
 	}
 
-	public static Set<String> changedEntries(Path baseZip, Path newZip) throws IOException {
+	public static DiffReport diff(Path baseZip, Path newZip) throws IOException {
 		Map<String, String> base = entryHashes(baseZip);
 		Map<String, String> next = entryHashes(newZip);
-		Set<String> changed = new HashSet<>();
+		List<ServerPackCache.DiffEntry> entries = new ArrayList<>();
+		long bytes = 0;
 
-		for (Map.Entry<String, String> entry : next.entrySet()) {
-			if (!entry.getValue().equals(base.get(entry.getKey()))) {
-				changed.add(entry.getKey());
+		try (ZipFile source = new ZipFile(newZip.toFile())) {
+			for (Map.Entry<String, String> entry : next.entrySet()) {
+				if (entry.getValue().equals(base.get(entry.getKey()))) {
+					continue;
+				}
+
+				String status = base.containsKey(entry.getKey()) ? "changed" : "added";
+				entries.add(new ServerPackCache.DiffEntry(entry.getKey(), status));
+
+				ZipEntry zipEntry = source.getEntry(entry.getKey());
+
+				if (zipEntry != null) {
+					bytes += zipEntry.getSize();
+				}
 			}
+		}
+
+		entries.sort(java.util.Comparator.comparing(ServerPackCache.DiffEntry::path));
+		return new DiffReport(entries, bytes);
+	}
+
+	public static Set<String> changedPaths(Path baseZip, Path newZip) throws IOException {
+		Set<String> changed = new LinkedHashSet<>();
+
+		for (ServerPackCache.DiffEntry entry : diff(baseZip, newZip).entries()) {
+			changed.add(entry.path());
 		}
 
 		return changed;
 	}
 
-	public static Result build(Path baseZip, Path newZip, Path target) throws IOException {
-		Set<String> changed = changedEntries(baseZip, newZip);
-		changed.add(PACK_META);
+	public static Result build(Path baseZip, Path newZip, Path target, Set<String> selected) throws IOException {
+		Set<String> changed = changedPaths(baseZip, newZip);
+		Set<String> chosen = new LinkedHashSet<>();
 
+		for (String path : changed) {
+			if (selected == null || selected.contains(path)) {
+				chosen.add(path);
+			}
+		}
+
+		chosen.add(PACK_META);
+		long bytes = writeEntries(newZip, target, chosen);
+		return new Result(target, Math.max(0, chosen.size() - 1), bytes);
+	}
+
+	public static long writeEntries(Path sourceZip, Path target, Set<String> names) throws IOException {
 		Path temp = target.resolveSibling(target.getFileName() + ".tmp");
 		long bytes = 0;
 
-		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(temp), StandardCharsets.UTF_8);
-			ZipFile source = new ZipFile(newZip.toFile())
+		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(temp), java.nio.charset.StandardCharsets.UTF_8);
+			ZipFile source = new ZipFile(sourceZip.toFile())
 		) {
-			for (String name : changed) {
+			for (String name : names) {
 				ZipEntry entry = source.getEntry(name);
 
 				if (entry == null) {
@@ -107,7 +142,6 @@ public final class OverlayBuilder {
 		}
 
 		Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-		int fileCount = Math.max(0, changed.size() - 1);
-		return new Result(target, new DiffStats(fileCount, bytes, fileCount));
+		return bytes;
 	}
 }
