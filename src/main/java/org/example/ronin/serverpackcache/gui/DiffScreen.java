@@ -12,6 +12,8 @@ import org.example.ronin.serverpackcache.ServerPackCache;
 import org.example.ronin.serverpackcache.ServerPackInterceptor;
 
 import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -58,6 +60,20 @@ public class DiffScreen extends Screen {
 	protected void init() {
 		DiffManifest manifest = cache.loadDiffManifest(serverKey).orElse(null);
 
+		if (manifest == null && Files.isRegularFile(cache.basePath(serverKey))) {
+			java.util.Optional<Path> latest = cache.latestVersionPath(serverKey);
+
+			if (latest.isPresent()) {
+				try {
+					manifest = new DiffManifest(cache.readMeta(serverKey).map(meta -> meta.baseSha1).orElse(null),
+						cache.readMeta(serverKey).map(meta -> meta.latestSha1).orElse(null),
+						org.example.ronin.serverpackcache.OverlayBuilder.diff(cache.basePath(serverKey), latest.get()).entries());
+				} catch (Exception e) {
+					org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to compute diff", e);
+				}
+			}
+		}
+
 		allEntries.clear();
 		selectedPaths.clear();
 
@@ -89,12 +105,11 @@ public class DiffScreen extends Screen {
 
 		addDrawableChild(ButtonWidget.builder(Text.literal("Снять всё"), button -> selectedPaths.clear()).dimensions(width - 240, LIST_Y - 24, 100, 20).build());
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Применить выбранное"), button -> applySelection()).dimensions(width / 2 - 160, height - 30, 180, 20).build());
+		addDrawableChild(ButtonWidget.builder(Text.literal("Применить выбранное"), button -> applySelection()).dimensions(width / 2 - 260, height - 30, 180, 20).build());
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Отмена"), button -> {
-			applySelectionFull();
-			close();
-		}).dimensions(width / 2 + 40, height - 30, 100, 20).build());
+		addDrawableChild(ButtonWidget.builder(Text.literal("Применить всё"), button -> applyAll()).dimensions(width / 2 - 60, height - 30, 120, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(Text.literal("Отмена"), button -> close()).dimensions(width / 2 + 80, height - 30, 100, 20).build());
 	}
 
 	private void applyFilter() {
@@ -125,32 +140,39 @@ public class DiffScreen extends Screen {
 	}
 
 	private void applySelection() {
-		if (!selectedPaths.isEmpty()) {
-			try {
-				cache.rebuildOverlay(serverKey, selectedPaths);
-			} catch (Exception e) {
-				org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild overlay", e);
-			}
-		} else {
-			cache.clearOverlay(serverKey);
+		if (selectedPaths.isEmpty()) {
+			applyAll();
+			return;
+		}
 
-			try {
-				cache.promoteVersionToBase(serverKey, packId.toString(), cache.readMeta(serverKey).map(meta -> meta.latestSha1).orElse(null));
-			} catch (Exception e) {
-				org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to promote version to base", e);
-			}
+		try {
+			cache.rebuildOverlay(serverKey, selectedPaths);
+		} catch (Exception e) {
+			org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild overlay", e);
 		}
 
 		ServerPackInterceptor.applyCached(client, serverKey, packId);
 		close();
 	}
 
-	private void applySelectionFull() {
+	private void applyAll() {
 		try {
-			cache.rebuildOverlay(serverKey, null);
+			cache.clearOverlay(serverKey);
+			cache.promoteVersionToBase(serverKey, packId.toString(), cache.readMeta(serverKey).map(meta -> meta.latestSha1).orElse(null));
 		} catch (Exception e) {
-			org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild overlay", e);
+			org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to promote version to base", e);
 		}
+
+		ServerPackInterceptor.applyCached(client, serverKey, packId);
+		close();
+	}
+
+	public static String statusLabel(ServerPackCache.DiffEntry entry) {
+		return switch (entry.status()) {
+			case "added" -> "новый";
+			case "removed" -> "удалён";
+			default -> categoryOf(entry.path());
+		};
 	}
 
 	public static String categoryOf(String path) {
@@ -185,7 +207,7 @@ public class DiffScreen extends Screen {
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
 		super.render(context, mouseX, mouseY, delta);
 		context.drawCenteredTextWithShadow(textRenderer, "Обновление серверного пака: " + allEntries.size() + " изменённых файлов", width / 2, 15, UiHelper.HEADER_COLOR);
-		context.drawCenteredTextWithShadow(textRenderer, "Выбранные файлы применятся поверх старого пака, остальные останутся старыми", width / 2, 28, UiHelper.DIM_TEXT_COLOR);
+		context.drawCenteredTextWithShadow(textRenderer, "Выбранное применится поверх старого пака; клик по [x] — выбор файла, по названию — предпросмотр", width / 2, 28, UiHelper.DIM_TEXT_COLOR);
 
 		int listWidth = width / 2 - LIST_X - 10;
 		UiHelper.drawPanel(context, LIST_X, LIST_Y, listWidth, listHeight);
@@ -210,10 +232,14 @@ public class DiffScreen extends Screen {
 
 			boolean checked = selectedPaths.contains(entry.path());
 			context.drawTextWithShadow(textRenderer, checked ? "[x]" : "[ ]", LIST_X + 6, y + 5, checked ? 0xFF80FF80 : UiHelper.DIM_TEXT_COLOR);
-			String label = trim(entry.path(), listWidth - 90);
-			int color = entry.status().equals("added") ? 0xFF80C0FF : UiHelper.TEXT_COLOR;
+			String label = trim(entry.path(), listWidth - 110);
+			int color = switch (entry.status()) {
+				case "added" -> 0xFF80C0FF;
+				case "removed" -> 0xFFFF8080;
+				default -> UiHelper.TEXT_COLOR;
+			};
 			context.drawTextWithShadow(textRenderer, label, LIST_X + 40, y + 5, color);
-			context.drawTextWithShadow(textRenderer, categoryOf(entry.path()), LIST_X + listWidth - 58, y + 5, UiHelper.DIM_TEXT_COLOR);
+			context.drawTextWithShadow(textRenderer, statusLabel(entry), LIST_X + listWidth - 62, y + 5, UiHelper.DIM_TEXT_COLOR);
 		}
 
 		renderPreviewPanel(context, LIST_X + listWidth + 10, LIST_Y, width - LIST_X - (LIST_X + listWidth + 20), listHeight);
@@ -229,6 +255,11 @@ public class DiffScreen extends Screen {
 
 		ServerPackCache.DiffEntry entry = allEntries.get(selectedIndex);
 		context.drawTextWithShadow(textRenderer, trim(entry.path(), panelWidth - 16), x + 8, y + 8, UiHelper.TEXT_COLOR);
+
+		if (entry.status().equals("removed")) {
+			context.drawTextWithShadow(textRenderer, "Файл удалён в новой версии — применится при полном обновлении", x + 8, y + 26, UiHelper.DIM_TEXT_COLOR);
+			return;
+		}
 
 		if (!entry.path().endsWith(".png") || entry.status().equals("added")) {
 			context.drawTextWithShadow(textRenderer, entry.status().equals("added") ? "Новый файл" : "Предпросмотр доступен для изображений", x + 8, y + 26, UiHelper.DIM_TEXT_COLOR);
@@ -369,16 +400,19 @@ public class DiffScreen extends Screen {
 
 			if (UiHelper.inRect(click.x(), click.y(), LIST_X, y, listWidth, ROW_HEIGHT)) {
 				int index = visibleIndices.get(listIndex);
-				selectedIndex = index;
 				String path = allEntries.get(index).path();
 
-				if (selectedPaths.contains(path)) {
-					selectedPaths.remove(path);
+				if (click.x() < LIST_X + 36) {
+					if (selectedPaths.contains(path)) {
+						selectedPaths.remove(path);
+					} else {
+						selectedPaths.add(path);
+					}
 				} else {
-					selectedPaths.add(path);
+					selectedIndex = index;
+					updatePreview();
 				}
 
-				updatePreview();
 				return true;
 			}
 		}

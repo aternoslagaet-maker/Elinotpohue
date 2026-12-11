@@ -82,6 +82,12 @@ public final class OverlayBuilder {
 			}
 		}
 
+		for (String path : base.keySet()) {
+			if (!next.containsKey(path)) {
+				entries.add(new ServerPackCache.DiffEntry(path, "removed"));
+			}
+		}
+
 		entries.sort(java.util.Comparator.comparing(ServerPackCache.DiffEntry::path));
 		return new DiffReport(entries, bytes);
 	}
@@ -97,18 +103,21 @@ public final class OverlayBuilder {
 	}
 
 	public static Result build(Path baseZip, Path newZip, Path target, Set<String> selected) throws IOException {
-		Set<String> changed = changedPaths(baseZip, newZip);
-		Set<String> chosen = new LinkedHashSet<>();
+		Set<String> changed = new LinkedHashSet<>();
 
-		for (String path : changed) {
-			if (selected == null || selected.contains(path)) {
-				chosen.add(path);
+		for (ServerPackCache.DiffEntry entry : diff(baseZip, newZip).entries()) {
+			if (entry.status().equals("removed")) {
+				continue;
+			}
+
+			if (selected == null || selected.contains(entry.path())) {
+				changed.add(entry.path());
 			}
 		}
 
-		chosen.add(PACK_META);
-		long bytes = writeEntries(newZip, target, chosen);
-		return new Result(target, Math.max(0, chosen.size() - 1), bytes);
+		changed.add(PACK_META);
+		long bytes = writeEntries(newZip, target, changed);
+		return new Result(target, Math.max(0, changed.size() - 1), bytes);
 	}
 
 	public static long writeEntries(Path sourceZip, Path target, Set<String> names) throws IOException {

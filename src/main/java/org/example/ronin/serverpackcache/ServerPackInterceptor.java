@@ -93,9 +93,11 @@ public final class ServerPackInterceptor {
 			loader.acceptAll();
 			loader.addResourcePack(packId, CACHE.basePath(serverKey));
 
-			CACHE.findOverlay(serverKey).ifPresent(overlay ->
-				loader.addResourcePack(overlayId(serverKey), overlay)
-			);
+			if (ModConfig.get().overlayEnabled) {
+				CACHE.findOverlay(serverKey).ifPresent(overlay ->
+					loader.addResourcePack(overlayId(serverKey), overlay)
+				);
+			}
 
 			CACHE.findEditorOverlay(serverKey).ifPresent(editorOverlay ->
 				loader.addResourcePack(editorOverlayId(serverKey), editorOverlay)
@@ -181,11 +183,10 @@ public final class ServerPackInterceptor {
 					CACHE.promoteVersionToBase(serverKey, packId.toString(), effectiveSha);
 					CACHE.clearOverlay(serverKey);
 					note = "";
-				} else if (ModConfig.get().overlayEnabled && buildOverlay(serverKey, effectiveSha)) {
-					ServerPackCache.ServerPackMeta updatedMeta = CACHE.readMeta(serverKey).orElse(null);
-					int overlayFiles = updatedMeta != null ? updatedMeta.overlayFileCount : 0;
-					long overlayBytes = updatedMeta != null ? updatedMeta.overlayBytes : 0L;
-					note = " (оверлей: " + overlayFiles + " файл(ов), " + humanBytes(overlayBytes) + ")";
+				} else if (previewAfterDownload) {
+					DiffManifest manifest = ensureDiffManifest(serverKey, effectiveSha);
+					int changedFiles = manifest != null ? manifest.entries().size() : 0;
+					note = " (" + changedFiles + " изменённых файл(ов))";
 				} else {
 					CACHE.promoteVersionToBase(serverKey, packId.toString(), effectiveSha);
 					CACHE.clearOverlay(serverKey);
@@ -198,6 +199,9 @@ public final class ServerPackInterceptor {
 
 				MinecraftClient.getInstance().execute(() -> {
 					if (openPreview) {
+						CACHE.clearOverlay(serverKey);
+						applyCached(client, serverKey, packId);
+
 						if (client.player != null) {
 							client.player.sendMessage(Text.literal("Серверный пак обновлён" + finalNote + " — открываю предпросмотр"), false);
 						}
@@ -235,21 +239,18 @@ public final class ServerPackInterceptor {
 		});
 	}
 
-	private static boolean buildOverlay(String serverKey, String effectiveSha) {
-		try {
-			CACHE.rebuildOverlay(serverKey, null);
-			DiffManifest manifest = DiffManifest.load(CACHE.diffManifestPath(serverKey));
+	private static DiffManifest ensureDiffManifest(String serverKey, String effectiveSha) throws IOException {
+		DiffManifest manifest = DiffManifest.load(CACHE.diffManifestPath(serverKey));
+		String currentBase = CACHE.readMeta(serverKey).map(meta -> meta.baseSha1).orElse(null);
 
-			if (manifest == null || !effectiveSha.equals(manifest.latestSha1())) {
-				OverlayBuilder.DiffReport report = OverlayBuilder.diff(CACHE.basePath(serverKey), CACHE.versionsDir(serverKey).resolve(effectiveSha + ".zip"));
-				CACHE.saveDiffManifest(serverKey, new DiffManifest(CACHE.readMeta(serverKey).map(meta -> meta.baseSha1).orElse(null), effectiveSha, report.entries()));
-			}
-
-			return true;
-		} catch (Exception e) {
-			ElinotpohueLogger.LOGGER.warn("Failed to build overlay, falling back to full pack", e);
-			return false;
+		if (manifest != null && effectiveSha.equals(manifest.latestSha1()) && currentBase != null && currentBase.equals(manifest.baseSha1())) {
+			return manifest;
 		}
+
+		OverlayBuilder.DiffReport report = OverlayBuilder.diff(CACHE.basePath(serverKey), CACHE.versionsDir(serverKey).resolve(effectiveSha + ".zip"));
+		manifest = new DiffManifest(currentBase, effectiveSha, report.entries());
+		CACHE.saveDiffManifest(serverKey, manifest);
+		return manifest;
 	}
 
 	public static void cacheVanillaDownload(Collection<Object> packs, Downloader.DownloadResult result) {
