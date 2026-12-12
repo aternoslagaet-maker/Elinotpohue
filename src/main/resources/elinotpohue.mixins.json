@@ -13,6 +13,7 @@
 		"ServerResourcePackLoaderAccessor",
 		"ServerResourcePackLoaderInvoker",
 		"PackEntryAccessor",
+		"ClientPlayNetworkHandlerMixin",
 		"ParticleManagerMixin",
 		"ParticleManagerInvoker"
 	],

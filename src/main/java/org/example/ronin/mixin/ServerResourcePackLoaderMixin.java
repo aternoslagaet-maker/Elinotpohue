@@ -5,6 +5,7 @@ import net.minecraft.client.resource.server.PackStateChangeCallback;
 import net.minecraft.client.resource.server.ReloadScheduler;
 import net.minecraft.client.resource.server.ServerResourcePackLoader;
 import net.minecraft.client.resource.server.ServerResourcePackManager;
+import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
 import org.example.ronin.serverpackcache.CachedPackManager;
 import org.example.ronin.serverpackcache.ElinotpohueLogger;
 import org.example.ronin.serverpackcache.ServerPackCacheState;
@@ -39,42 +40,53 @@ public abstract class ServerResourcePackLoaderMixin {
 
 	/**
 	 * The loader is initialized by ConnectScreen before the connection enters the
-	 * LOGIN phase, and init can synchronously fire ACCEPTED (acceptAll) or
-	 * async-update fire finish packets for leftover entries. Those packets are
-	 * not registered in the LOGIN protocol state and disconnect the client with
-	 * "EncoderException: Sending unknown packet". Wrapping the callback so
-	 * packets are only sent during CONFIGURATION/PLAY makes this impossible.
+	 * LOGIN phase, and init synchronously fires ACCEPTED (acceptAll) for leftover
+	 * entries; the async update can also fire finish packets for discarded
+	 * entries while the connection is still not in CONFIGURATION/PLAY. Those
+	 * packets are not registered in the LOGIN protocol state and disconnect the
+	 * client with "EncoderException: Sending unknown packet". Redirecting the
+	 * callback creation wraps every send (including the ones inside init itself)
+	 * with a phase guard.
 	 */
-	@Inject(
+	@Redirect(
 		method = "init(Lnet/minecraft/network/ClientConnection;Lnet/minecraft/client/resource/server/ServerResourcePackManager$AcceptanceStatus;)V",
-		at = @At("TAIL")
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/resource/server/ServerResourcePackLoader;getStateChangeCallback(Lnet/minecraft/network/ClientConnection;)Lnet/minecraft/client/resource/server/PackStateChangeCallback;"
+		)
 	)
-	private void elinotpohue$guardStatusPackets(
-		net.minecraft.network.ClientConnection connection,
-		ServerResourcePackManager.AcceptanceStatus acceptanceStatus,
-		CallbackInfo ci
-	) {
-		ServerResourcePackLoaderAccessor accessor = (ServerResourcePackLoaderAccessor) this;
-		PackStateChangeCallback original = accessor.elinotpohue$getPackStateChangeCallback();
-
-		accessor.elinotpohue$setPackStateChangeCallback(new PackStateChangeCallback() {
+	private PackStateChangeCallback elinotpohue$guardStatusPackets(net.minecraft.network.ClientConnection connection) {
+		return new PackStateChangeCallback() {
 			@Override
 			public void onStateChanged(UUID id, PackStateChangeCallback.State state) {
-				if (ServerPackCacheState.canSendStatusPackets()) {
-					original.onStateChanged(id, state);
-				} else {
+				if (!ServerPackCacheState.canSendStatusPackets()) {
 					ElinotpohueLogger.LOGGER.debug("Dropped pack status {} for {} outside configuration/play", state, id);
+					return;
 				}
+
+				ResourcePackStatusC2SPacket.Status status = switch (state) {
+					case ACCEPTED -> ResourcePackStatusC2SPacket.Status.ACCEPTED;
+					case DOWNLOADED -> ResourcePackStatusC2SPacket.Status.DOWNLOADED;
+				};
+				connection.send(new ResourcePackStatusC2SPacket(id, status));
 			}
 
 			@Override
 			public void onFinish(UUID id, PackStateChangeCallback.FinishState state) {
-				if (ServerPackCacheState.canSendStatusPackets()) {
-					original.onFinish(id, state);
-				} else {
+				if (!ServerPackCacheState.canSendStatusPackets()) {
 					ElinotpohueLogger.LOGGER.debug("Dropped pack finish {} for {} outside configuration/play", state, id);
+					return;
 				}
+
+				ResourcePackStatusC2SPacket.Status status = switch (state) {
+					case APPLIED -> ResourcePackStatusC2SPacket.Status.SUCCESSFULLY_LOADED;
+					case DOWNLOAD_FAILED -> ResourcePackStatusC2SPacket.Status.FAILED_DOWNLOAD;
+					case DECLINED -> ResourcePackStatusC2SPacket.Status.DECLINED;
+					case DISCARDED -> ResourcePackStatusC2SPacket.Status.DISCARDED;
+					case ACTIVATION_FAILED -> ResourcePackStatusC2SPacket.Status.FAILED_RELOAD;
+				};
+				connection.send(new ResourcePackStatusC2SPacket(id, status));
 			}
-		});
+		};
 	}
 }

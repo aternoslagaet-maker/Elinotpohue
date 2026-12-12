@@ -10,7 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(value = ParticleManager.class, priority = 50)
+// Runs after other mods' particle hooks (default priority 1000) so that
+// FORCE_SPAWN/CANCEL override their decisions at the same injection point.
+@Mixin(value = ParticleManager.class, priority = 2000)
 public abstract class ParticleManagerMixin {
 	@Inject(method = "addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("HEAD"), cancellable = true)
 	private void elinotpohue$filterParticles(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ, CallbackInfoReturnable<Particle> cir) {
