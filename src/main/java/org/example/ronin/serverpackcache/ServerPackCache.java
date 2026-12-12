@@ -232,7 +232,7 @@ public class ServerPackCache {
 	public void storeBase(String serverKey, String sha, String url, String packId, Path downloadedFile) throws IOException {
 		Path base = basePath(serverKey);
 		Files.createDirectories(base.getParent());
-		Files.move(downloadedFile, base, StandardCopyOption.REPLACE_EXISTING);
+		Files.copy(downloadedFile, base, StandardCopyOption.REPLACE_EXISTING);
 
 		ServerPackMeta meta = new ServerPackMeta();
 		meta.baseSha1 = sha != null ? sha : HashUtil.sha1Hex(base);

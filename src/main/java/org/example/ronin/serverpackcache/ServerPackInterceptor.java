@@ -81,7 +81,13 @@ public final class ServerPackInterceptor {
 				ElinotpohueLogger.LOGGER.warn("Failed to update base pack id", e);
 			}
 
-			ElinotpohueLogger.LOGGER.info("CACHE HIT: applying local pack {} without downloading", serverKey);
+			if (sha != null) {
+				seedVanillaCache(serverKey, sha, packId);
+				ElinotpohueLogger.LOGGER.info("CACHE HIT: seeded vanilla cache, letting vanilla apply pack {} without downloading", serverKey);
+				return false;
+			}
+
+			ElinotpohueLogger.LOGGER.info("CACHE HIT: applying local pack {} without downloading (server sent no SHA-1)", serverKey);
 			MinecraftClient.getInstance().execute(() -> applyCached(client, serverKey, packId));
 			return true;
 		}
@@ -95,6 +101,72 @@ public final class ServerPackInterceptor {
 		}
 
 		return true;
+	}
+
+	private static final java.util.Set<String> APPLIED_OVERLAY_SIGNATURES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	public static void seedVanillaCache(String serverKey, String sha, UUID packId) {
+		try {
+			ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElse(null);
+
+			if (meta == null) {
+				return;
+			}
+
+			Path source;
+			Path versionsFile = CACHE.versionsDir(serverKey).resolve(sha + ".zip");
+
+			if (sha.equals(meta.baseSha1) || !Files.isRegularFile(versionsFile)) {
+				source = CACHE.basePath(serverKey);
+			} else {
+				source = versionsFile;
+			}
+
+			if (!Files.isRegularFile(source)) {
+				return;
+			}
+
+			Path downloads = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("downloads");
+			Path target = downloads.resolve(packId.toString()).resolve(sha);
+
+			if (Files.isRegularFile(target) && Files.size(target) == Files.size(source)) {
+				return;
+			}
+
+			Files.createDirectories(target.getParent());
+			Files.copy(source, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			ElinotpohueLogger.LOGGER.info("Seeded vanilla pack cache {} with {}", target, source.getFileName());
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to seed vanilla pack cache, vanilla will download from URL", e);
+		}
+	}
+
+	public static void applyOverlaysIfNeeded(MinecraftClient client, String serverKey) {
+		try {
+			String overlaySha = CACHE.overlaySha1(serverKey);
+			String editorSha = CACHE.editorOverlaySha1(serverKey);
+			String signature = serverKey + "/" + overlaySha + "/" + editorSha;
+
+			if (!APPLIED_OVERLAY_SIGNATURES.add(signature)) {
+				return;
+			}
+
+			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+
+			if (ModConfig.get().overlayEnabled) {
+				CACHE.findOverlay(serverKey).ifPresent(overlay ->
+					loader.addResourcePack(overlayId(serverKey), overlay)
+				);
+			}
+
+			CACHE.findEditorOverlay(serverKey).ifPresent(editorOverlay ->
+				loader.addResourcePack(editorOverlayId(serverKey), editorOverlay)
+			);
+
+			ElinotpohueLogger.LOGGER.info("Applied overlays for {}", serverKey);
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.error("Failed to apply overlays", e);
+		}
 	}
 
 	public static void applyCached(MinecraftClient client, String serverKey, UUID packId) {
@@ -310,20 +382,19 @@ public final class ServerPackInterceptor {
 		try {
 			String effectiveSha = shaFromServer != null ? shaFromServer : HashUtil.sha1Hex(downloadedFile);
 			ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElse(null);
-			ElinotpohueLogger.LOGGER.info("Caching vanilla download for {}: sha={}", serverKey, effectiveSha);
+			ElinotpohueLogger.LOGGER.info("Vanilla download finished for {}: sha={}", serverKey, effectiveSha);
 
 			if (meta != null && effectiveSha.equals(meta.baseSha1)) {
 				CACHE.updateBasePackId(serverKey, packId.toString());
-				return;
-			}
-
-			if (meta == null || meta.baseSha1 == null) {
+			} else if (meta == null || meta.baseSha1 == null) {
 				CACHE.storeBase(serverKey, effectiveSha, url.toString(), packId.toString(), downloadedFile);
 				ElinotpohueLogger.LOGGER.info("Cached first server pack for {}", serverKey);
 			} else {
 				CACHE.storeVersion(serverKey, effectiveSha, url.toString(), packId.toString(), downloadedFile);
 				ElinotpohueLogger.LOGGER.info("Cached new server pack version {} for {}", effectiveSha, serverKey);
 			}
+
+			applyOverlaysIfNeeded(MinecraftClient.getInstance(), serverKey);
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.warn("Failed to cache downloaded server pack", e);
 		}

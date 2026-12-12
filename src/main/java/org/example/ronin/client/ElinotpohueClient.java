@@ -20,7 +20,9 @@ public class ElinotpohueClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ModConfig.get().save();
 		ServerPackCacheState.init();
-		new ServerPackCache().validateAll();
+		Thread validator = new Thread(() -> new ServerPackCache().validateAll(), "Elinotpohue-CacheValidation");
+		validator.setDaemon(true);
+		validator.start();
 
 		settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 			"key.elinotpohue.settings",
