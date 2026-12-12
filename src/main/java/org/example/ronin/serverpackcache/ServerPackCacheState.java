@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientCommonNetworkHandler;
 import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.resource.server.ServerResourcePackManager;
 import org.example.ronin.mixin.ClientCommonNetworkHandlerAccessor;
 
 public final class ServerPackCacheState {
@@ -35,9 +36,22 @@ public final class ServerPackCacheState {
 			currentServerKey = keyFor(info);
 			ElinotpohueLogger.LOGGER.info("Configuration phase started, server key = {}", currentServerKey);
 		});
-		ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> currentServerKey = null);
+		ClientConfigurationConnectionEvents.READY.register((handler, client) -> {
+			ServerResourcePackManager manager = CachedPackManager.currentManager();
+
+			if (manager != null) {
+				CachedPackManager.configurationFinished(manager);
+			}
+		});
+		ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> {
+			CachedPackManager.resetSession();
+			currentServerKey = null;
+		});
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> currentServerKey = keyFor(client));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> currentServerKey = null);
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			CachedPackManager.resetSession();
+			currentServerKey = null;
+		});
 	}
 
 	public static void setCurrentServerKey(String key) {

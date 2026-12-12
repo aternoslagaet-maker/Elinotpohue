@@ -1,0 +1,434 @@
+package org.example.ronin.serverpackcache;
+
+import com.google.common.hash.HashCode;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.resource.server.ReloadScheduler;
+import net.minecraft.client.resource.server.ServerResourcePackLoader;
+import net.minecraft.client.resource.server.ServerResourcePackManager;
+import org.example.ronin.mixin.PackEntryAccessor;
+import org.example.ronin.mixin.ServerResourcePackLoaderAccessor;
+import org.example.ronin.mixin.ServerResourcePackLoaderInvoker;
+import org.example.ronin.mixin.ServerResourcePackManagerAccessor;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Port of the ResourcePackCached (Furq) caching core, adapted to yarn 1.21.11
+ * and extended with per-server metadata for the overlay/diff/editor features.
+ *
+ * Live server packs are kept loaded across sessions (removeAll is cancelled),
+ * vanilla keeps the downloaded zip in downloads/<packId>/<sha1>, and the
+ * snapshot file records which pack files belong to which server so they can be
+ * re-pushed at startup with the startup reload suppressed.
+ */
+public final class CachedPackManager {
+	private static final Set<UUID> incomingIds = new HashSet<>();
+	private static volatile boolean pushed;
+	private static volatile boolean batchPending;
+	private static volatile boolean startup;
+	private static volatile boolean internalRemove;
+	private static Path snapshotFile;
+
+	private CachedPackManager() {
+	}
+
+	public static void bootstrap() {
+		snapshotFile = FabricLoader.getInstance().getConfigDir().resolve(ModConfig.CONFIG_DIR_NAME).resolve("rpc-data.json");
+
+		try {
+			Files.createDirectories(snapshotFile.getParent());
+		} catch (IOException e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to create cache snapshot directory", e);
+		}
+
+		resetSession();
+		setStartup(false);
+	}
+
+	public static void resetSession() {
+		synchronized (incomingIds) {
+			incomingIds.clear();
+		}
+
+		pushed = false;
+		batchPending = false;
+	}
+
+	public static boolean isStartup() {
+		return startup;
+	}
+
+	public static void setStartup(boolean value) {
+		startup = value;
+	}
+
+	public static boolean isInternalRemove() {
+		return internalRemove;
+	}
+
+	public static void markBatchPending() {
+		batchPending = true;
+	}
+
+	public static void onIncomingPush(UUID id) {
+		synchronized (incomingIds) {
+			if (!pushed) {
+				incomingIds.clear();
+			}
+
+			incomingIds.add(id);
+			pushed = true;
+		}
+	}
+
+	public static void markPushed(UUID id) {
+		synchronized (incomingIds) {
+			incomingIds.add(id);
+			pushed = true;
+		}
+	}
+
+	public static void sweepIncomingPacks(ServerResourcePackManager manager) {
+		if (!pushed) {
+			return;
+		}
+
+		pushed = false;
+		popUnpushedPacks(manager);
+	}
+
+	public static void configurationFinished(ServerResourcePackManager manager) {
+		String serverKey = ServerPackCacheState.currentServerKey();
+		boolean pushless;
+
+		synchronized (incomingIds) {
+			pushless = incomingIds.isEmpty();
+		}
+
+		if (!pushless || !serverKey.equals(snapshotHost())) {
+			popUnpushedPacks(manager);
+		}
+
+		resetSession();
+
+		if (batchPending) {
+			ElinotpohueLogger.LOGGER.info("Configuration finished for {} while download batch is in flight; snapshot deferred", serverKey);
+			return;
+		}
+
+		writeSnapshot(serverKey, livePacks(manager));
+		ElinotpohueLogger.LOGGER.info("Configuration finished for {}: {} pack file(s) live", serverKey, livePacks(manager).size());
+	}
+
+	public static void afterBatch(boolean failed, ServerResourcePackManager manager, Collection<?> packs) {
+		batchPending = false;
+		String serverKey = ServerPackCacheState.currentServerKey();
+
+		if (failed) {
+			ElinotpohueLogger.LOGGER.warn("Download batch failed for {}; previous snapshot kept", serverKey);
+			return;
+		}
+
+		if (serverKey != null) {
+			ServerPackInterceptor.processVanillaDownload(manager, packs);
+		}
+
+		ServerPackInterceptor.ensureOverlays(manager);
+		writeSnapshot(serverKey, livePacks(manager));
+	}
+
+	public static void snapshotOnReload() {
+		if (startup) {
+			return;
+		}
+
+		String serverKey = ServerPackCacheState.currentServerKey();
+
+		if (serverKey == null) {
+			return;
+		}
+
+		ServerResourcePackManager manager = currentManager();
+
+		if (manager != null) {
+			writeSnapshot(serverKey, livePacks(manager));
+		}
+	}
+
+	public static void removeAllInternal(ServerResourcePackLoader loader) {
+		internalRemove = true;
+
+		try {
+			loader.removeAll();
+		} finally {
+			internalRemove = false;
+		}
+	}
+
+	public static void popUnpushedPacks(ServerResourcePackManager manager) {
+		if (manager == null) {
+			return;
+		}
+
+		List<UUID> toRemove = new ArrayList<>();
+
+		for (Object entryObj : ((ServerResourcePackManagerAccessor) manager).elinotpohue$getPacks()) {
+			PackEntryAccessor entry = (PackEntryAccessor) entryObj;
+
+			if (!entry.elinotpohue$isDiscarded() && entry.elinotpohue$getPath() != null && !incomingIds.contains(entry.elinotpohue$getId())) {
+				toRemove.add(entry.elinotpohue$getId());
+			}
+		}
+
+		for (UUID id : toRemove) {
+			ElinotpohueLogger.LOGGER.info("Removing stale pack {} (not pushed by current server)", id);
+			manager.remove(id);
+		}
+	}
+
+	public static Map<UUID, Path> livePacks(ServerResourcePackManager manager) {
+		Map<UUID, Path> packs = new HashMap<>();
+
+		if (manager != null) {
+			for (Object entryObj : ((ServerResourcePackManagerAccessor) manager).elinotpohue$getPacks()) {
+				PackEntryAccessor entry = (PackEntryAccessor) entryObj;
+
+				if (!entry.elinotpohue$isDiscarded() && entry.elinotpohue$getPath() != null) {
+					packs.put(entry.elinotpohue$getId(), entry.elinotpohue$getPath());
+				}
+			}
+		}
+
+		return packs;
+	}
+
+	public static Path vanillaCachedFile(UUID id, HashCode hash) {
+		Path file = downloadsDir().resolve(id.toString()).resolve(hash.toString());
+		return Files.isRegularFile(file) ? file : null;
+	}
+
+	private static Path downloadsDir() {
+		return FabricLoader.getInstance().getGameDir().resolve("downloads");
+	}
+
+	public static ServerResourcePackManager currentManager() {
+		ServerResourcePackLoader loader = MinecraftClient.getInstance().getServerResourcePackProvider();
+		return loader != null ? ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager() : null;
+	}
+
+	public static void boot(MinecraftClient client) {
+		bootstrap();
+
+		ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+
+		if (loader == null) {
+			ElinotpohueLogger.LOGGER.warn("Server resource pack loader not available at boot; cached packs will be re-applied on join");
+			return;
+		}
+
+		Map<UUID, Path> cached = readSnapshotPacks();
+
+		if (cached.isEmpty()) {
+			return;
+		}
+
+		try {
+			setStartup(true);
+
+			for (Map.Entry<UUID, Path> entry : cached.entrySet()) {
+				loader.addResourcePack(entry.getKey(), entry.getValue());
+			}
+
+			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
+			List<ReloadScheduler.PackInfo> packInfos = new ArrayList<>();
+
+			for (Object entryObj : ((ServerResourcePackManagerAccessor) manager).elinotpohue$getPacks()) {
+				PackEntryAccessor entry = (PackEntryAccessor) entryObj;
+
+				if (!entry.elinotpohue$isDiscarded() && entry.elinotpohue$getPath() != null) {
+					packInfos.add(new ReloadScheduler.PackInfo(entry.elinotpohue$getId(), entry.elinotpohue$getPath()));
+				}
+			}
+
+			((ServerResourcePackLoaderInvoker) loader).elinotpohue$invokeReload(new ReloadScheduler.ReloadContext() {
+				@Override
+				public void onSuccess() {
+					ElinotpohueLogger.LOGGER.info("Cached server packs staged for startup ({} pack(s))", packInfos.size());
+				}
+
+				@Override
+				public void onFailure(boolean force) {
+					ElinotpohueLogger.LOGGER.warn("Failed to stage cached resource packs; servers will re-send them on join");
+				}
+
+				@Override
+				public List<ReloadScheduler.PackInfo> getPacks() {
+					return packInfos;
+				}
+			});
+
+			ElinotpohueLogger.LOGGER.info("Pushed {} cached server pack(s) at startup", packInfos.size());
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.error("Failed to stage cached resource packs at startup", e);
+		} finally {
+			setStartup(false);
+		}
+	}
+
+	public static void verifySnapshotAsync() {
+		Thread verifier = new Thread(() -> {
+			try {
+				Map<UUID, Path> packs = readSnapshotPacks();
+				boolean changed = false;
+
+				for (Map.Entry<UUID, Path> entry : new ArrayList<>(packs.entrySet())) {
+					String expected = entry.getValue().getFileName().toString();
+					boolean valid;
+
+					try {
+						valid = HashCode.fromString(expected).toString().equals(HashUtil.sha1Hex(entry.getValue()));
+					} catch (RuntimeException | IOException e) {
+						valid = false;
+					}
+
+					if (!valid) {
+						ElinotpohueLogger.LOGGER.warn("Cached pack file {} failed verification, removing from snapshot", entry.getValue());
+
+						try {
+							Files.deleteIfExists(entry.getValue());
+						} catch (IOException e) {
+							ElinotpohueLogger.LOGGER.warn("Failed to delete invalid cached pack file {}", entry.getValue(), e);
+						}
+
+						packs.remove(entry.getKey());
+						changed = true;
+					}
+				}
+
+				if (changed) {
+					writeSnapshot(snapshotHost(), packs);
+				}
+			} catch (Exception e) {
+				ElinotpohueLogger.LOGGER.warn("Snapshot verification failed", e);
+			}
+		}, "Elinotpohue-SnapshotVerify");
+		verifier.setDaemon(true);
+		verifier.start();
+	}
+
+	public static Map<UUID, Path> readSnapshotPacks() {
+		Map<UUID, Path> packs = new HashMap<>();
+		JsonObject root = readJson();
+
+		if (root == null) {
+			return packs;
+		}
+
+		JsonArray packsArray = root.getAsJsonArray("packs");
+
+		if (packsArray != null) {
+			for (int i = 0; i < packsArray.size(); i++) {
+				try {
+					JsonObject packObj = packsArray.get(i).getAsJsonObject();
+					UUID uuid = UUID.fromString(packObj.get("uuid").getAsString());
+					Path path = Path.of(packObj.get("path").getAsString());
+
+					if (Files.isRegularFile(path)) {
+						packs.put(uuid, path);
+					}
+				} catch (RuntimeException e) {
+					ElinotpohueLogger.LOGGER.warn("Skipping malformed snapshot entry #{}", i, e);
+				}
+			}
+		}
+
+		return packs;
+	}
+
+	private static String snapshotHost() {
+		JsonObject root = readJson();
+		return root != null && root.has("serverKey") && root.get("serverKey").isJsonPrimitive()
+			? root.get("serverKey").getAsString()
+			: null;
+	}
+
+	private static void writeSnapshot(String serverKey, Map<UUID, Path> packs) {
+		if (snapshotFile == null) {
+			return;
+		}
+
+		Map<UUID, Path> valid = new HashMap<>();
+
+		for (Map.Entry<UUID, Path> entry : packs.entrySet()) {
+			if (Files.isRegularFile(entry.getValue())) {
+				valid.put(entry.getKey(), entry.getValue());
+			}
+		}
+
+		JsonObject root = new JsonObject();
+
+		if (serverKey != null) {
+			root.addProperty("serverKey", serverKey);
+		}
+
+		JsonArray packsArray = new JsonArray();
+
+		for (Map.Entry<UUID, Path> entry : valid.entrySet()) {
+			JsonObject packObj = new JsonObject();
+			packObj.addProperty("uuid", entry.getKey().toString());
+			packObj.addProperty("path", entry.getValue().toString());
+			packsArray.add(packObj);
+		}
+
+		root.add("packs", packsArray);
+
+		try {
+			Path temp = snapshotFile.resolveSibling(snapshotFile.getFileName() + ".tmp");
+			Files.writeString(temp, root.toString(), StandardCharsets.UTF_8);
+
+			try {
+				Files.move(temp, snapshotFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temp, snapshotFile, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} catch (IOException e) {
+			ElinotpohueLogger.LOGGER.error("Failed to write cache snapshot", e);
+		}
+	}
+
+	private static JsonObject readJson() {
+		if (snapshotFile == null || !Files.exists(snapshotFile)) {
+			return null;
+		}
+
+		try {
+			String content = Files.readString(snapshotFile, StandardCharsets.UTF_8);
+
+			if (content.isEmpty()) {
+				return null;
+			}
+
+			return JsonParser.parseString(content).getAsJsonObject();
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.error("Failed to read cache snapshot, treating it as empty", e);
+			return null;
+		}
+	}
+}

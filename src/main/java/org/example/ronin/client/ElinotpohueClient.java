@@ -3,9 +3,10 @@ package org.example.ronin.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
+import org.example.ronin.serverpackcache.CachedPackManager;
 import org.example.ronin.serverpackcache.ElinotpohueLogger;
 import org.example.ronin.serverpackcache.ModConfig;
 import org.example.ronin.serverpackcache.ServerPackCache;
@@ -20,6 +21,9 @@ public class ElinotpohueClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ModConfig.get().save();
 		ServerPackCacheState.init();
+		CachedPackManager.boot(MinecraftClient.getInstance());
+		CachedPackManager.verifySnapshotAsync();
+
 		Thread validator = new Thread(() -> new ServerPackCache().validateAll(), "Elinotpohue-CacheValidation");
 		validator.setDaemon(true);
 		validator.start();

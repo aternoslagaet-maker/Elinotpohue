@@ -8,6 +8,10 @@
 		"ClientCommonNetworkHandlerMixin",
 		"ClientCommonNetworkHandlerAccessor",
 		"ServerResourcePackManagerMixin",
+		"ServerResourcePackManagerAccessor",
+		"ServerResourcePackLoaderMixin",
+		"ServerResourcePackLoaderAccessor",
+		"ServerResourcePackLoaderInvoker",
 		"PackEntryAccessor",
 		"ParticleManagerMixin",
 		"ParticleManagerInvoker"
