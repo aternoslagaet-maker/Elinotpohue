@@ -10,7 +10,6 @@ import net.minecraft.network.packet.s2c.common.ResourcePackSendS2CPacket;
 import net.minecraft.text.Text;
 import org.example.ronin.mixin.PackEntryAccessor;
 import org.example.ronin.mixin.ServerResourcePackLoaderAccessor;
-import org.example.ronin.mixin.ServerResourcePackManagerAccessor;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -248,7 +247,7 @@ public final class ServerPackInterceptor {
 					ServerResourcePackManager manager = CachedPackManager.currentManager();
 
 					if (manager != null) {
-						ServerResourcePackManagerAccessor.elinotpohue$reportDownloadFailed(manager, packId);
+						ServerPackStates.reportDownloadFailed(manager, packId);
 					}
 
 					if (client.player != null) {
@@ -269,11 +268,11 @@ public final class ServerPackInterceptor {
 
 			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
 			loader.acceptAll();
-			ServerResourcePackManagerAccessor.elinotpohue$reportAccepted(manager, packId);
-			ServerResourcePackManagerAccessor.elinotpohue$reportDownloaded(manager, packId);
+			ServerPackStates.reportAccepted(manager, packId);
+			ServerPackStates.reportDownloaded(manager, packId);
 			manager.addResourcePack(packId, CACHE.basePath(serverKey));
 			ensureOverlays(manager);
-			((ServerResourcePackManagerAccessor) manager).elinotpohue$onPackChanged();
+			ServerPackStates.firePackChanged(manager);
 			ElinotpohueLogger.LOGGER.info("Applied cached pack {} for {} after user declined update", packId, serverKey);
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.error("Failed to apply cached server pack", e);
@@ -294,12 +293,12 @@ public final class ServerPackInterceptor {
 
 			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
 			loader.acceptAll();
-			ServerResourcePackManagerAccessor.elinotpohue$reportAccepted(manager, packId);
-			ServerResourcePackManagerAccessor.elinotpohue$reportDownloaded(manager, packId);
+			ServerPackStates.reportAccepted(manager, packId);
+			ServerPackStates.reportDownloaded(manager, packId);
 			manager.addResourcePack(packId, file);
 			CachedPackManager.markPushed(packId);
 			ensureOverlays(manager);
-			((ServerResourcePackManagerAccessor) manager).elinotpohue$onPackChanged();
+			ServerPackStates.firePackChanged(manager);
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.error("Failed to apply downloaded server pack", e);
 		}
@@ -409,14 +408,14 @@ public final class ServerPackInterceptor {
 			if (overlay != null) {
 				manager.addResourcePack(overlayId, overlay);
 				CachedPackManager.markPushed(overlayId);
-			} else if (ServerResourcePackManagerAccessor.elinotpohue$hasLivePack(manager, overlayId)) {
+			} else if (ServerPackStates.hasLivePack(manager, overlayId)) {
 				manager.remove(overlayId);
 			}
 
 			if (editorOverlay != null) {
 				manager.addResourcePack(editorOverlayId, editorOverlay);
 				CachedPackManager.markPushed(editorOverlayId);
-			} else if (ServerResourcePackManagerAccessor.elinotpohue$hasLivePack(manager, editorOverlayId)) {
+			} else if (ServerPackStates.hasLivePack(manager, editorOverlayId)) {
 				manager.remove(editorOverlayId);
 			}
 		} catch (Exception e) {
@@ -438,7 +437,7 @@ public final class ServerPackInterceptor {
 
 			if (manager != null) {
 				manager.remove(editorOverlayId(serverKey));
-				((ServerResourcePackManagerAccessor) manager).elinotpohue$onPackChanged();
+				ServerPackStates.firePackChanged(manager);
 			}
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.warn("Failed to remove editor overlay pack", e);
@@ -457,7 +456,7 @@ public final class ServerPackInterceptor {
 				manager.addResourcePack(editorOverlayId(serverKey), overlay);
 				CachedPackManager.markPushed(editorOverlayId(serverKey));
 			});
-			((ServerResourcePackManagerAccessor) manager).elinotpohue$onPackChanged();
+			ServerPackStates.firePackChanged(manager);
 			ElinotpohueLogger.LOGGER.info("Applied editor overlay for {}", serverKey);
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.error("Failed to apply editor overlay", e);
@@ -481,13 +480,13 @@ public final class ServerPackInterceptor {
 
 			Path base = CACHE.basePath(serverKey);
 
-			if (Files.isRegularFile(base) && !ServerResourcePackManagerAccessor.elinotpohue$hasLivePack(manager, packId)) {
+			if (Files.isRegularFile(base) && !ServerPackStates.hasLivePack(manager, packId)) {
 				manager.addResourcePack(packId, base);
 			}
 
 			CachedPackManager.markPushed(packId);
 			ensureOverlays(manager);
-			((ServerResourcePackManagerAccessor) manager).elinotpohue$onPackChanged();
+			ServerPackStates.firePackChanged(manager);
 			ElinotpohueLogger.LOGGER.info("Re-applied cached server pack for {}", serverKey);
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.error("Failed to apply cached server pack", e);

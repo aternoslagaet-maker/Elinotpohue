@@ -5,6 +5,7 @@ import net.minecraft.client.resource.server.ServerResourcePackManager;
 import net.minecraft.util.Downloader;
 import org.example.ronin.serverpackcache.CachedPackManager;
 import org.example.ronin.serverpackcache.ElinotpohueLogger;
+import org.example.ronin.serverpackcache.ServerPackStates;
 import org.example.ronin.serverpackcache.ServerPackInterceptor;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,12 +34,12 @@ public abstract class ServerResourcePackManagerMixin {
 		ServerResourcePackManager manager = (ServerResourcePackManager) (Object) this;
 
 		if (org.example.ronin.serverpackcache.ModConfig.get().blockServerPacks) {
-			ServerResourcePackManagerAccessor.elinotpohue$reportDeclined(manager, id);
+			ServerPackStates.reportDeclined(manager, id);
 			ci.cancel();
 			return;
 		}
 
-		if (ServerResourcePackManagerAccessor.elinotpohue$isDeclined(manager)) {
+		if (ServerPackStates.isDeclined(manager)) {
 			return;
 		}
 
@@ -50,14 +51,14 @@ public abstract class ServerResourcePackManagerMixin {
 			if (cached != null) {
 				ElinotpohueLogger.LOGGER.info("CACHE HIT: serving pack {} from {} instead of downloading", id, cached);
 
-				if (ServerResourcePackManagerAccessor.elinotpohue$hasLivePack(manager, id)) {
+				if (ServerPackStates.hasLivePack(manager, id)) {
 					ElinotpohueLogger.LOGGER.info("Pack {} already live, no download and no reload needed", id);
-					ServerResourcePackManagerAccessor.elinotpohue$reportAccepted(manager, id);
-					ServerResourcePackManagerAccessor.elinotpohue$reportApplied(manager, id);
-					((ServerResourcePackManagerAccessor) manager).elinotpohue$onPackChanged();
+					ServerPackStates.reportAccepted(manager, id);
+					ServerPackStates.reportApplied(manager, id);
+					ServerPackStates.firePackChanged(manager);
 				} else {
-					ServerResourcePackManagerAccessor.elinotpohue$reportAccepted(manager, id);
-					ServerResourcePackManagerAccessor.elinotpohue$reportDownloaded(manager, id);
+					ServerPackStates.reportAccepted(manager, id);
+					ServerPackStates.reportDownloaded(manager, id);
 					manager.addResourcePack(id, cached);
 					ServerPackInterceptor.ensureOverlays(manager);
 				}
