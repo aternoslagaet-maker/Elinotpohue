@@ -4,6 +4,7 @@ import net.minecraft.client.resource.server.PackStateChangeCallback;
 import net.minecraft.client.resource.server.ServerResourcePackManager;
 import org.example.ronin.mixin.PackEntryAccessor;
 import org.example.ronin.mixin.ServerResourcePackManagerAccessor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -17,15 +18,20 @@ public final class ServerPackStates {
 	}
 
 	public static boolean hasLivePack(ServerResourcePackManager manager, UUID id) {
+		return findEntry(manager, id) != null;
+	}
+
+	@Nullable
+	public static PackEntryAccessor findEntry(ServerResourcePackManager manager, UUID id) {
 		for (Object entryObj : ((ServerResourcePackManagerAccessor) manager).elinotpohue$getPacks()) {
 			PackEntryAccessor entry = (PackEntryAccessor) entryObj;
 
 			if (entry.elinotpohue$getId().equals(id) && !entry.elinotpohue$isDiscarded()) {
-				return true;
+				return entry;
 			}
 		}
 
-		return false;
+		return null;
 	}
 
 	public static void reportAccepted(ServerResourcePackManager manager, UUID id) {

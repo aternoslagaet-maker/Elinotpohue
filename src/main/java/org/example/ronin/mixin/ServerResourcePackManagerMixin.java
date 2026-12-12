@@ -50,17 +50,21 @@ public abstract class ServerResourcePackManagerMixin {
 
 			if (cached != null) {
 				ElinotpohueLogger.LOGGER.info("CACHE HIT: serving pack {} from {} instead of downloading", id, cached);
+				ServerPackStates.reportAccepted(manager, id);
 
-				if (ServerPackStates.hasLivePack(manager, id)) {
-					ElinotpohueLogger.LOGGER.info("Pack {} already live, no download and no reload needed", id);
-					ServerPackStates.reportAccepted(manager, id);
-					ServerPackStates.reportApplied(manager, id);
+				PackEntryAccessor entry = ServerPackStates.findEntry(manager, id);
+
+				if (entry == null) {
+					manager.addResourcePack(id, cached);
+					entry = ServerPackStates.findEntry(manager, id);
+					ServerPackInterceptor.ensureOverlays(manager);
+				}
+
+				if (entry != null && !entry.elinotpohue$isAccepted()) {
+					entry.elinotpohue$setAccepted(true);
 					ServerPackStates.firePackChanged(manager);
 				} else {
-					ServerPackStates.reportAccepted(manager, id);
-					ServerPackStates.reportDownloaded(manager, id);
-					manager.addResourcePack(id, cached);
-					ServerPackInterceptor.ensureOverlays(manager);
+					ServerPackStates.reportApplied(manager, id);
 				}
 
 				ci.cancel();

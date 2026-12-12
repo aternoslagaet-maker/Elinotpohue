@@ -26,6 +26,12 @@ public interface PackEntryAccessor {
 	@Nullable
 	Path elinotpohue$getPath();
 
+	@Accessor("accepted")
+	boolean elinotpohue$isAccepted();
+
+	@Accessor("accepted")
+	void elinotpohue$setAccepted(boolean accepted);
+
 	@Invoker("isDiscarded")
 	boolean elinotpohue$isDiscarded();
 }

@@ -1,5 +1,6 @@
 package org.example.ronin.serverpackcache;
 
+import com.google.common.hash.HashCode;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.network.ServerInfo;
@@ -18,7 +19,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -117,14 +117,8 @@ public final class ServerPackInterceptor {
 	 */
 	public static boolean intercept(MinecraftClient client, ServerInfo serverInfo, ClientConnection connection, ResourcePackSendS2CPacket packet) {
 		if (ModConfig.get().blockServerPacks) {
-			ElinotpohueLogger.LOGGER.info("Server pack {} blocked by setting (declined)", packet.id());
-
-			if (connection.isOpen()) {
-				connection.send(new net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket(
-					packet.id(), net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket.Status.DECLINED));
-			}
-
-			return true;
+			ElinotpohueLogger.LOGGER.info("Server pack {} blocked by setting; manager will decline it", packet.id());
+			return false;
 		}
 
 		String url = packet.url();
@@ -169,6 +163,7 @@ public final class ServerPackInterceptor {
 			return false;
 		}
 
+		CachedPackManager.onIncomingPush(packet.id());
 		MinecraftClient.getInstance().execute(() -> showUpdateDialog(client, serverKey, packet.id(), sha, url));
 		return true;
 	}
@@ -179,12 +174,19 @@ public final class ServerPackInterceptor {
 				client.setScreen(null);
 
 				if (confirmed) {
-					startUpdateDownload(client, serverKey, packId, sha, url);
-				} else {
-					keepOldVersion(client, serverKey, packId);
+					ElinotpohueLogger.LOGGER.info("User accepted server pack update {} for {}", sha.substring(0, 8), serverKey);
 
 					if (client.player != null) {
-						client.player.sendMessage(Text.literal("Остались на старой версии серверного пака."), false);
+						client.player.sendMessage(Text.literal("Скачивание обновления серверного пака..."), false);
+					}
+
+					letVanillaDownload(client, packId, url, sha);
+				} else {
+					ElinotpohueLogger.LOGGER.info("User declined server pack update {} for {}", sha.substring(0, 8), serverKey);
+					declinePack(client, packId);
+
+					if (client.player != null) {
+						client.player.sendMessage(Text.literal("Обновление серверного пака отклонено."), false);
 					}
 				}
 			},
@@ -196,69 +198,12 @@ public final class ServerPackInterceptor {
 		client.setScreen(screen);
 	}
 
-	public static void startUpdateDownload(MinecraftClient client, String serverKey, UUID packId, String sha, String url) {
-		if (client.player != null) {
-			client.player.sendMessage(Text.literal("Скачивание обновления серверного пака..."), false);
-		}
-
-		CompletableFuture.runAsync(() -> {
-			Path temp = null;
-
-			try {
-				temp = Files.createTempFile("elinotpohue-download-", ".zip");
-				PackDownloader.download(url, sha, minecraftHeaders(client), temp);
-
-				Path cachedCopy = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir()
-					.resolve("downloads")
-					.resolve(packId.toString())
-					.resolve(sha.toLowerCase(Locale.ROOT));
-				Files.createDirectories(cachedCopy.getParent());
-				Files.copy(temp, cachedCopy, StandardCopyOption.REPLACE_EXISTING);
-
-				CACHE.storeVersion(serverKey, sha, url, packId.toString(), temp);
-				Files.deleteIfExists(temp);
-				temp = null;
-
-				String finalSha = sha;
-				boolean previewAfterDownload = ModConfig.get().showPreviewBeforeApply;
-
-				MinecraftClient.getInstance().execute(() -> {
-					applyLocalPack(client, serverKey, packId, cachedCopy);
-
-					if (client.player != null) {
-						client.player.sendMessage(Text.literal("Серверный пак обновлён (SHA-1 " + finalSha.substring(0, 8) + "…)"), false);
-					}
-
-					if (previewAfterDownload) {
-						client.setScreen(new org.example.ronin.serverpackcache.gui.DiffScreen(null, client, serverKey, packId));
-					}
-				});
-			} catch (Exception e) {
-				ElinotpohueLogger.LOGGER.error("Failed to download server pack update", e);
-
-				if (temp != null) {
-					try {
-						Files.deleteIfExists(temp);
-					} catch (IOException ignored) {
-					}
-				}
-
-				MinecraftClient.getInstance().execute(() -> {
-					ServerResourcePackManager manager = CachedPackManager.currentManager();
-
-					if (manager != null) {
-						ServerPackStates.reportDownloadFailed(manager, packId);
-					}
-
-					if (client.player != null) {
-						client.player.sendMessage(Text.literal("Не удалось скачать серверный пак: " + e.getMessage()), false);
-					}
-				});
-			}
-		});
-	}
-
-	private static void keepOldVersion(MinecraftClient client, String serverKey, UUID packId) {
+	/**
+	 * Continues exactly like vanilla's own pack prompt on "Yes": accept, then let
+	 * the vanilla pipeline download and apply the pack. No custom HTTP client, no
+	 * manual status packets, so the vanilla state machine stays consistent.
+	 */
+	private static void letVanillaDownload(MinecraftClient client, UUID packId, String url, String sha) {
 		try {
 			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
 
@@ -266,41 +211,27 @@ public final class ServerPackInterceptor {
 				return;
 			}
 
-			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
 			loader.acceptAll();
-			ServerPackStates.reportAccepted(manager, packId);
-			ServerPackStates.reportDownloaded(manager, packId);
-			manager.addResourcePack(packId, CACHE.basePath(serverKey));
-			ensureOverlays(manager);
-			ServerPackStates.firePackChanged(manager);
-			ElinotpohueLogger.LOGGER.info("Applied cached pack {} for {} after user declined update", packId, serverKey);
+			loader.addResourcePack(packId, new URL(url), sha.toLowerCase(Locale.ROOT));
 		} catch (Exception e) {
-			ElinotpohueLogger.LOGGER.error("Failed to apply cached server pack", e);
+			ElinotpohueLogger.LOGGER.error("Failed to start vanilla download of server pack update", e);
 		}
 	}
 
 	/**
-	 * Pushes a specific local file as the live pack (used after our own update
-	 * download), then re-applies overlays.
+	 * Declining only reports DECLINED to the server, like vanilla does. The
+	 * previously cached packs simply stay as they are; nothing is reloaded and
+	 * nothing is downloaded.
 	 */
-	private static void applyLocalPack(MinecraftClient client, String serverKey, UUID packId, Path file) {
+	private static void declinePack(MinecraftClient client, UUID packId) {
 		try {
-			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+			ServerResourcePackManager manager = CachedPackManager.currentManager();
 
-			if (loader == null) {
-				return;
+			if (manager != null) {
+				ServerPackStates.reportDeclined(manager, packId);
 			}
-
-			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
-			loader.acceptAll();
-			ServerPackStates.reportAccepted(manager, packId);
-			ServerPackStates.reportDownloaded(manager, packId);
-			manager.addResourcePack(packId, file);
-			CachedPackManager.markPushed(packId);
-			ensureOverlays(manager);
-			ServerPackStates.firePackChanged(manager);
 		} catch (Exception e) {
-			ElinotpohueLogger.LOGGER.error("Failed to apply downloaded server pack", e);
+			ElinotpohueLogger.LOGGER.error("Failed to decline server pack update", e);
 		}
 	}
 
@@ -387,6 +318,21 @@ public final class ServerPackInterceptor {
 	 * their files are gone). Overlay ids are deterministic per server, so
 	 * re-pushing replaces the previous entry instead of stacking.
 	 */
+	/**
+	 * Adds a client-local pack (overlay/editor overlay/local base copy). Entries
+	 * added while acceptance is PENDING are never accepted by vanilla, so they
+	 * would silently never be activated (no reload, no APPLIED packet); accept
+	 * the entry explicitly instead.
+	 */
+	public static void addLocalPack(ServerResourcePackManager manager, UUID id, Path file) {
+		manager.addResourcePack(id, file);
+		PackEntryAccessor entry = ServerPackStates.findEntry(manager, id);
+
+		if (entry != null && !entry.elinotpohue$isAccepted()) {
+			entry.elinotpohue$setAccepted(true);
+		}
+	}
+
 	public static void ensureOverlays(ServerResourcePackManager manager) {
 		if (manager == null) {
 			return;
@@ -406,14 +352,14 @@ public final class ServerPackInterceptor {
 			Path editorOverlay = CACHE.findEditorOverlay(serverKey).orElse(null);
 
 			if (overlay != null) {
-				manager.addResourcePack(overlayId, overlay);
+				addLocalPack(manager, overlayId, overlay);
 				CachedPackManager.markPushed(overlayId);
 			} else if (ServerPackStates.hasLivePack(manager, overlayId)) {
 				manager.remove(overlayId);
 			}
 
 			if (editorOverlay != null) {
-				manager.addResourcePack(editorOverlayId, editorOverlay);
+				addLocalPack(manager, editorOverlayId, editorOverlay);
 				CachedPackManager.markPushed(editorOverlayId);
 			} else if (ServerPackStates.hasLivePack(manager, editorOverlayId)) {
 				manager.remove(editorOverlayId);
@@ -453,7 +399,7 @@ public final class ServerPackInterceptor {
 			}
 
 			CACHE.findEditorOverlay(serverKey).ifPresent(overlay -> {
-				manager.addResourcePack(editorOverlayId(serverKey), overlay);
+				addLocalPack(manager, editorOverlayId(serverKey), overlay);
 				CachedPackManager.markPushed(editorOverlayId(serverKey));
 			});
 			ServerPackStates.firePackChanged(manager);
@@ -476,12 +422,11 @@ public final class ServerPackInterceptor {
 			}
 
 			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
-			loader.acceptAll();
 
 			Path base = CACHE.basePath(serverKey);
 
 			if (Files.isRegularFile(base) && !ServerPackStates.hasLivePack(manager, packId)) {
-				manager.addResourcePack(packId, base);
+				addLocalPack(manager, packId, base);
 			}
 
 			CachedPackManager.markPushed(packId);
@@ -491,22 +436,6 @@ public final class ServerPackInterceptor {
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.error("Failed to apply cached server pack", e);
 		}
-	}
-
-	private static Map<String, String> minecraftHeaders(MinecraftClient client) {
-		Map<String, String> headers = new HashMap<>();
-
-		try {
-			headers.put("X-Minecraft-Version", net.minecraft.SharedConstants.getGameVersion().name());
-
-			if (client.getSession() != null) {
-				headers.put("X-Minecraft-Username", client.getSession().getUsername());
-				headers.put("X-Minecraft-UUID", client.getSession().getUuidOrNull().toString().replace("-", ""));
-			}
-		} catch (Throwable ignored) {
-		}
-
-		return headers;
 	}
 
 	private static boolean isHttpUrl(String url) {

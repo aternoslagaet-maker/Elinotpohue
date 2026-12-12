@@ -10,12 +10,26 @@ import org.example.ronin.mixin.ClientCommonNetworkHandlerAccessor;
 
 public final class ServerPackCacheState {
 	private static volatile String currentServerKey;
+	private static volatile boolean configurationActive;
+	private static volatile boolean playActive;
 
 	private ServerPackCacheState() {
 	}
 
 	public static String currentServerKey() {
 		return currentServerKey;
+	}
+
+	/**
+	 * True while the connection is in the CONFIGURATION or PLAY phase, the only
+	 * phases where the resource_pack serverbound packet is registered. The loader
+	 * is initialized by ConnectScreen before the LOGIN phase starts, so vanilla
+	 * can otherwise fire ACCEPTED/finish packets for leftover entries while the
+	 * protocol is still in LOGIN, which kills the connection with
+	 * "EncoderException: Sending unknown packet".
+	 */
+	public static boolean canSendStatusPackets() {
+		return configurationActive || playActive;
 	}
 
 	public static String keyFor(ServerInfo entry) {
@@ -34,6 +48,8 @@ public final class ServerPackCacheState {
 		ClientConfigurationConnectionEvents.INIT.register((handler, client) -> {
 			ServerInfo info = ((ClientCommonNetworkHandlerAccessor) (Object) handler).elinotpohue$getServerInfo();
 			currentServerKey = keyFor(info);
+			configurationActive = true;
+			playActive = false;
 			ElinotpohueLogger.LOGGER.info("Configuration phase started, server key = {}", currentServerKey);
 		});
 		ClientConfigurationConnectionEvents.READY.register((handler, client) -> {
@@ -44,13 +60,21 @@ public final class ServerPackCacheState {
 			}
 		});
 		ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) -> {
+			configurationActive = false;
 			CachedPackManager.resetSession();
 			currentServerKey = null;
+			CachedPackManager.disconnectCleanup();
 		});
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> currentServerKey = keyFor(client));
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			configurationActive = false;
+			playActive = true;
+			currentServerKey = keyFor(client);
+		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			playActive = false;
 			CachedPackManager.resetSession();
 			currentServerKey = null;
+			CachedPackManager.disconnectCleanup();
 		});
 	}
 

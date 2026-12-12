@@ -116,6 +116,11 @@ public final class CachedPackManager {
 
 	public static void configurationFinished(ServerResourcePackManager manager) {
 		String serverKey = ServerPackCacheState.currentServerKey();
+
+		if (serverKey == null) {
+			return;
+		}
+
 		boolean pushless;
 
 		synchronized (incomingIds) {
@@ -182,19 +187,43 @@ public final class CachedPackManager {
 		}
 	}
 
+	/**
+	 * Called when a connection fully closes. Discards every manager entry with
+	 * SERVER_REMOVED (which carries no finish state and therefore sends no
+	 * packet), so no leftover entry can report its status to the next server.
+	 */
+	public static void disconnectCleanup() {
+		ServerResourcePackLoader loader = MinecraftClient.getInstance().getServerResourcePackProvider();
+
+		if (loader != null) {
+			removeAllInternal(loader);
+		}
+	}
+
 	public static void popUnpushedPacks(ServerResourcePackManager manager) {
 		if (manager == null) {
 			return;
 		}
 
+		String serverKey = ServerPackCacheState.currentServerKey();
+		UUID overlayId = serverKey != null ? ServerPackInterceptor.overlayId(serverKey) : null;
+		UUID editorOverlayId = serverKey != null ? ServerPackInterceptor.editorOverlayId(serverKey) : null;
 		List<UUID> toRemove = new ArrayList<>();
 
 		for (Object entryObj : ((ServerResourcePackManagerAccessor) manager).elinotpohue$getPacks()) {
 			PackEntryAccessor entry = (PackEntryAccessor) entryObj;
 
-			if (!entry.elinotpohue$isDiscarded() && entry.elinotpohue$getPath() != null && !incomingIds.contains(entry.elinotpohue$getId())) {
-				toRemove.add(entry.elinotpohue$getId());
+			if (entry.elinotpohue$isDiscarded() || entry.elinotpohue$getPath() == null) {
+				continue;
 			}
+
+			UUID id = entry.elinotpohue$getId();
+
+			if (incomingIds.contains(id) || id.equals(overlayId) || id.equals(editorOverlayId)) {
+				continue;
+			}
+
+			toRemove.add(id);
 		}
 
 		for (UUID id : toRemove) {
