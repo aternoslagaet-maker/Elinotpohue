@@ -79,6 +79,24 @@ public class SettingsScreen extends Screen {
 			}
 		}).dimensions(10 + 2 * slotWidth, row2, slotWidth - 8, 20).build());
 
+		addDrawableChild(ButtonWidget.builder(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks), button -> {
+			ModConfig.get().blockServerPacks = !ModConfig.get().blockServerPacks;
+			ModConfig.get().save();
+			button.setMessage(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks));
+
+			if (ModConfig.get().blockServerPacks) {
+				var loader = client.getServerResourcePackProvider();
+
+				if (loader != null) {
+					org.example.ronin.serverpackcache.CachedPackManager.removeAllInternal(loader);
+				}
+
+				if (client.player != null) {
+					client.player.sendMessage(Text.literal("Серверные паки запрещены: загрузка и обновление отключены."), false);
+				}
+			}
+		}).dimensions(10 + 3 * slotWidth, row2, slotWidth - 8, 20).build());
+
 		addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш"), button -> {
 			String key = currentServerKey();
 

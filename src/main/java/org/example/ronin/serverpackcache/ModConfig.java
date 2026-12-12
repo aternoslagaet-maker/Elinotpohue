@@ -20,6 +20,7 @@ public class ModConfig {
 	public boolean overlayEnabled = true;
 	public boolean showPreviewBeforeApply = false;
 	public boolean forceCustomItemParticles = true;
+	public boolean blockServerPacks = false;
 	public int keepVersions = 3;
 
 	public static ModConfig get() {

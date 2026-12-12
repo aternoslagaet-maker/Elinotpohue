@@ -117,6 +117,17 @@ public final class ServerPackInterceptor {
 	 * packs without SHA-1) is handled by the ServerResourcePackManager mixin.
 	 */
 	public static boolean intercept(MinecraftClient client, ServerInfo serverInfo, ClientConnection connection, ResourcePackSendS2CPacket packet) {
+		if (ModConfig.get().blockServerPacks) {
+			ElinotpohueLogger.LOGGER.info("Server pack {} blocked by setting (declined)", packet.id());
+
+			if (connection.isOpen()) {
+				connection.send(new net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket(
+					packet.id(), net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket.Status.DECLINED));
+			}
+
+			return true;
+		}
+
 		String url = packet.url();
 
 		if (!isHttpUrl(url)) {

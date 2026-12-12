@@ -236,6 +236,11 @@ public final class CachedPackManager {
 	public static void boot(MinecraftClient client) {
 		bootstrap();
 
+		if (ModConfig.get().blockServerPacks) {
+			ElinotpohueLogger.LOGGER.info("Server packs are blocked by setting; skipping cached pack staging");
+			return;
+		}
+
 		ServerResourcePackLoader loader = client.getServerResourcePackProvider();
 
 		if (loader == null) {

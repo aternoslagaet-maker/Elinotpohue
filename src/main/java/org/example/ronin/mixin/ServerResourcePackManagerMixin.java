@@ -32,6 +32,12 @@ public abstract class ServerResourcePackManagerMixin {
 	private void elinotpohue$onPushPack(UUID id, URL url, @Nullable HashCode hash, CallbackInfo ci) {
 		ServerResourcePackManager manager = (ServerResourcePackManager) (Object) this;
 
+		if (org.example.ronin.serverpackcache.ModConfig.get().blockServerPacks) {
+			ServerResourcePackManagerAccessor.elinotpohue$reportDeclined(manager, id);
+			ci.cancel();
+			return;
+		}
+
 		if (ServerResourcePackManagerAccessor.elinotpohue$isDeclined(manager)) {
 			return;
 		}

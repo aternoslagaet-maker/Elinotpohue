@@ -53,6 +53,10 @@ public interface ServerResourcePackManagerAccessor {
 		((ServerResourcePackManagerAccessor) manager).elinotpohue$getStateChangeCallback().onFinish(id, PackStateChangeCallback.FinishState.DOWNLOAD_FAILED);
 	}
 
+	static void elinotpohue$reportDeclined(ServerResourcePackManager manager, UUID id) {
+		((ServerResourcePackManagerAccessor) manager).elinotpohue$getStateChangeCallback().onFinish(id, PackStateChangeCallback.FinishState.DECLINED);
+	}
+
 	static boolean elinotpohue$isDeclined(ServerResourcePackManager manager) {
 		return ((ServerResourcePackManagerAccessor) manager).elinotpohue$getAcceptanceStatus() == ServerResourcePackManager.AcceptanceStatus.DECLINED;
 	}
