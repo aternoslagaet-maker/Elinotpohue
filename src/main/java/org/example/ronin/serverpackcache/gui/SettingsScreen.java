@@ -30,12 +30,39 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		listHeight = height - LIST_Y - 114;
+		listHeight = height - LIST_Y - 140;
 		int columns = 4;
 		int slotWidth = Math.max(96, (width - 20) / columns);
+		int rowT = height - 108;
 		int row0 = height - 82;
 		int row1 = height - 56;
 		int row2 = height - 30;
+
+		addDrawableChild(ButtonWidget.builder(enemyGlowLabel(), button -> {
+			ModConfig config = ModConfig.get();
+			config.enemyGlowMode = (config.enemyGlowMode + 1) % 3;
+			config.save();
+			button.setMessage(enemyGlowLabel());
+		}).dimensions(10, rowT, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(trajectoryLabel(), button -> {
+			ModConfig config = ModConfig.get();
+			config.trajectoryMode = (config.trajectoryMode + 1) % 4;
+			config.save();
+			button.setMessage(trajectoryLabel());
+		}).dimensions(10 + slotWidth, rowT, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(toggleLabel("Таймер ТНТ: ", ModConfig.get().tntTimerEnabled), button -> {
+			ModConfig.get().tntTimerEnabled = !ModConfig.get().tntTimerEnabled;
+			ModConfig.get().save();
+			button.setMessage(toggleLabel("Таймер ТНТ: ", ModConfig.get().tntTimerEnabled));
+		}).dimensions(10 + 2 * slotWidth, rowT, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(toggleLabel("Уведом. ТНТ: ", ModConfig.get().tntPlacementNotify), button -> {
+			ModConfig.get().tntPlacementNotify = !ModConfig.get().tntPlacementNotify;
+			ModConfig.get().save();
+			button.setMessage(toggleLabel("Уведом. ТНТ: ", ModConfig.get().tntPlacementNotify));
+		}).dimensions(10 + 3 * slotWidth, rowT, slotWidth - 8, 20).build());
 
 		addDrawableChild(ButtonWidget.builder(toggleLabel("Частицы: ", !ModConfig.get().particlesOff), button -> {
 			ModConfig.get().particlesOff = !ModConfig.get().particlesOff;
@@ -71,6 +98,10 @@ public class SettingsScreen extends Screen {
 			ModConfig.get().save();
 			button.setMessage(toggleLabel("Частицы поверх запрета: ", ModConfig.get().forceCustomItemParticles));
 		}).dimensions(10 + 3 * slotWidth, row1, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(Text.literal("Размеры предметов..."), button -> {
+			client.setScreen(new SizeScreen(this));
+		}).dimensions(10 + 2 * slotWidth, row0, slotWidth - 8, 20).build());
 
 		addDrawableChild(ButtonWidget.builder(Text.literal("Частицы..."), button -> {
 			client.setScreen(new ParticleScreen(this));
@@ -130,6 +161,16 @@ public class SettingsScreen extends Screen {
 
 	private Text toggleLabel(String prefix, boolean value) {
 		return Text.literal(prefix + UiHelper.onOff(value));
+	}
+
+	private Text enemyGlowLabel() {
+		String[] names = {"Выкл", "Враги", "Все игроки"};
+		return Text.literal("Подсветка врагов: " + names[Math.floorMod(ModConfig.get().enemyGlowMode, names.length)]);
+	}
+
+	private Text trajectoryLabel() {
+		String[] names = {"Выкл", "Только я", "Тиммейты", "Все"};
+		return Text.literal("Траектории: " + names[Math.floorMod(ModConfig.get().trajectoryMode, names.length)]);
 	}
 
 	private String currentServerKey() {

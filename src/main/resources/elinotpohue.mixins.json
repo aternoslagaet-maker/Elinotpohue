@@ -15,7 +15,12 @@
 		"PackEntryAccessor",
 		"ClientPlayNetworkHandlerMixin",
 		"ParticleManagerMixin",
-		"ParticleManagerInvoker"
+		"ParticleManagerInvoker",
+		"EntityRendererMixin",
+		"TntEntityRendererMixin",
+		"ClientWorldMixin",
+		"ItemEntityRendererMixin",
+		"HeldItemRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

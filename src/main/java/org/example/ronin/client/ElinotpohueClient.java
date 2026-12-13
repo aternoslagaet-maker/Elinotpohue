@@ -3,14 +3,18 @@ package org.example.ronin.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.CachedPackManager;
 import org.example.ronin.serverpackcache.ElinotpohueLogger;
 import org.example.ronin.serverpackcache.ModConfig;
 import org.example.ronin.serverpackcache.ServerPackCache;
 import org.example.ronin.serverpackcache.ServerPackCacheState;
+import org.example.ronin.serverpackcache.TrajectoryRenderer;
+import org.example.ronin.serverpackcache.XpRepair;
 import org.example.ronin.serverpackcache.gui.SettingsScreen;
 import org.example.ronin.serverpackcache.particles.ParticleToggle;
 import org.lwjgl.glfw.GLFW;
@@ -18,6 +22,8 @@ import org.lwjgl.glfw.GLFW;
 public class ElinotpohueClient implements ClientModInitializer {
 	private static KeyBinding settingsKey;
 	private static KeyBinding particlesKey;
+	private static KeyBinding xpRepairKey;
+	private static KeyBinding[] commandKeys;
 
 	@Override
 	public void onInitializeClient() {
@@ -30,19 +36,17 @@ public class ElinotpohueClient implements ClientModInitializer {
 		validator.setDaemon(true);
 		validator.start();
 
-		settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-			"key.elinotpohue.settings",
-			InputUtil.Type.KEYSYM,
-			GLFW.GLFW_KEY_B,
-			KeyBinding.Category.MISC
-		));
+		settingsKey = registerKey("key.elinotpohue.settings", GLFW.GLFW_KEY_B);
+		particlesKey = registerKey("key.elinotpohue.particles", GLFW.GLFW_KEY_O);
+		xpRepairKey = registerKey("key.elinotpohue.xprepair", GLFW.GLFW_KEY_G);
 
-		particlesKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-			"key.elinotpohue.particles",
-			InputUtil.Type.KEYSYM,
-			GLFW.GLFW_KEY_O,
-			KeyBinding.Category.MISC
-		));
+		commandKeys = new KeyBinding[6];
+
+		for (int i = 0; i < commandKeys.length; i++) {
+			commandKeys[i] = registerKey("key.elinotpohue.cmd" + (i + 1), GLFW.GLFW_KEY_UNKNOWN);
+		}
+
+		WorldRenderEvents.AFTER_ENTITIES.register(TrajectoryRenderer::render);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (settingsKey.wasPressed()) {
@@ -54,8 +58,54 @@ public class ElinotpohueClient implements ClientModInitializer {
 			while (particlesKey.wasPressed()) {
 				ParticleToggle.toggle(client);
 			}
+
+			XpRepair.tick(client, xpRepairKey.isPressed());
+
+			for (int i = 0; i < commandKeys.length; i++) {
+				KeyBinding key = commandKeys[i];
+
+				while (key != null && key.wasPressed()) {
+					fireCommandBind(client, i);
+				}
+			}
 		});
 
 		ElinotpohueLogger.LOGGER.info("Server pack cache initialized (settings screen on key B)");
+	}
+
+	private static KeyBinding registerKey(String name, int defaultKey) {
+		return KeyBindingHelper.registerKeyBinding(new KeyBinding(
+			name,
+			InputUtil.Type.KEYSYM,
+			defaultKey,
+			KeyBinding.Category.MISC
+		));
+	}
+
+	private static void fireCommandBind(MinecraftClient client, int index) {
+		String[] binds = ModConfig.get().commandBinds;
+		String command = binds != null && index < binds.length ? binds[index] : null;
+
+		if (command == null || command.isBlank()) {
+			if (client.player != null) {
+				client.player.sendMessage(Text.literal(
+					"Команда " + (index + 1) + " не задана: впиши её в config/elinotpohue.json → commandBinds[" + index + "]"
+				), true);
+			}
+
+			return;
+		}
+
+		if (client.player == null || client.getNetworkHandler() == null) {
+			return;
+		}
+
+		String trimmed = command.trim();
+
+		if (trimmed.startsWith("/")) {
+			trimmed = trimmed.substring(1);
+		}
+
+		client.getNetworkHandler().sendChatCommand(trimmed);
 	}
 }

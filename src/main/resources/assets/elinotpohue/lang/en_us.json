@@ -1,4 +1,11 @@
 {
 	"key.elinotpohue.settings": "Open Elinotpohue settings",
-	"key.elinotpohue.particles": "Toggle particles"
+	"key.elinotpohue.particles": "Toggle particles",
+	"key.elinotpohue.xprepair": "Repair armor (XP bottles)",
+	"key.elinotpohue.cmd1": "Command bind 1",
+	"key.elinotpohue.cmd2": "Command bind 2",
+	"key.elinotpohue.cmd3": "Command bind 3",
+	"key.elinotpohue.cmd4": "Command bind 4",
+	"key.elinotpohue.cmd5": "Command bind 5",
+	"key.elinotpohue.cmd6": "Command bind 6"
 }

@@ -9,6 +9,8 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class ModConfig {
 	public static final String CONFIG_DIR_NAME = "elinotpohue";
@@ -24,6 +26,22 @@ public class ModConfig {
 	public boolean particlesOff = false;
 	public int particleDensityPercent = 100;
 	public int keepVersions = 3;
+
+	public boolean tntTimerEnabled = true;
+	public boolean tntPlacementNotify = true;
+	public int enemyGlowMode = 0;
+	public int enemyGlowColor = 0xFFFF5555;
+	public int trajectoryMode = 0;
+
+	public double heldScaleItems = 1.0;
+	public double heldScaleWeapons = 1.0;
+	public double droppedScaleBlocks = 1.0;
+	public double droppedScaleWeapons = 1.0;
+	public double droppedScaleItems = 1.0;
+	public Map<String, Double> heldItemScales = new LinkedHashMap<>();
+	public Map<String, Double> droppedItemScales = new LinkedHashMap<>();
+
+	public String[] commandBinds = new String[6];
 
 	public static ModConfig get() {
 		if (instance == null) {

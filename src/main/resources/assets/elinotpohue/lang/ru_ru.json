@@ -1,4 +1,11 @@
 {
 	"key.elinotpohue.settings": "Открыть настройки Elinotpohue",
-	"key.elinotpohue.particles": "Вкл/выкл частицы"
+	"key.elinotpohue.particles": "Вкл/выкл частицы",
+	"key.elinotpohue.xprepair": "Починка бронёй (пузырьки XP)",
+	"key.elinotpohue.cmd1": "Команда/бинд 1",
+	"key.elinotpohue.cmd2": "Команда/бинд 2",
+	"key.elinotpohue.cmd3": "Команда/бинд 3",
+	"key.elinotpohue.cmd4": "Команда/бинд 4",
+	"key.elinotpohue.cmd5": "Команда/бинд 5",
+	"key.elinotpohue.cmd6": "Команда/бинд 6"
 }
