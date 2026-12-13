@@ -21,6 +21,8 @@ public class ModConfig {
 	public boolean showPreviewBeforeApply = false;
 	public boolean forceCustomItemParticles = true;
 	public boolean blockServerPacks = false;
+	public boolean particlesOff = false;
+	public int particleDensityPercent = 100;
 	public int keepVersions = 3;
 
 	public static ModConfig get() {

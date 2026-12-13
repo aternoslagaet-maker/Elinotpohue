@@ -12,10 +12,12 @@ import org.example.ronin.serverpackcache.ModConfig;
 import org.example.ronin.serverpackcache.ServerPackCache;
 import org.example.ronin.serverpackcache.ServerPackCacheState;
 import org.example.ronin.serverpackcache.gui.SettingsScreen;
+import org.example.ronin.serverpackcache.particles.ParticleToggle;
 import org.lwjgl.glfw.GLFW;
 
 public class ElinotpohueClient implements ClientModInitializer {
 	private static KeyBinding settingsKey;
+	private static KeyBinding particlesKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -35,11 +37,22 @@ public class ElinotpohueClient implements ClientModInitializer {
 			KeyBinding.Category.MISC
 		));
 
+		particlesKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+			"key.elinotpohue.particles",
+			InputUtil.Type.KEYSYM,
+			GLFW.GLFW_KEY_O,
+			KeyBinding.Category.MISC
+		));
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (settingsKey.wasPressed()) {
 				if (client.currentScreen == null) {
 					client.setScreen(new SettingsScreen(null));
 				}
+			}
+
+			while (particlesKey.wasPressed()) {
+				ParticleToggle.toggle(client);
 			}
 		});
 

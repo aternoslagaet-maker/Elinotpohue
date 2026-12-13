@@ -30,11 +30,23 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		listHeight = height - LIST_Y - 88;
+		listHeight = height - LIST_Y - 114;
 		int columns = 4;
 		int slotWidth = Math.max(96, (width - 20) / columns);
+		int row0 = height - 82;
 		int row1 = height - 56;
 		int row2 = height - 30;
+
+		addDrawableChild(ButtonWidget.builder(toggleLabel("Частицы: ", !ModConfig.get().particlesOff), button -> {
+			ModConfig.get().particlesOff = !ModConfig.get().particlesOff;
+			ModConfig.get().save();
+			button.setMessage(toggleLabel("Частицы: ", !ModConfig.get().particlesOff));
+		}).dimensions(10, row0, slotWidth - 8, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"), button -> {
+			org.example.ronin.serverpackcache.particles.ParticleToggle.cycleDensity(client);
+			button.setMessage(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"));
+		}).dimensions(10 + slotWidth, row0, slotWidth - 8, 20).build());
 
 		addDrawableChild(ButtonWidget.builder(toggleLabel("Авто-обновления: ", ModConfig.get().autoAcceptUpdates), button -> {
 			ModConfig.get().autoAcceptUpdates = !ModConfig.get().autoAcceptUpdates;
