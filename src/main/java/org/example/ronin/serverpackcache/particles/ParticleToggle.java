@@ -12,12 +12,27 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class ParticleToggle {
 	private static final int[] DENSITY_STEPS = {100, 75, 50, 25, 0};
+	private static final ThreadLocal<Boolean> BYPASS = ThreadLocal.withInitial(() -> false);
 
 	private ParticleToggle() {
 	}
 
 	public static boolean isOff() {
 		return ModConfig.get().particlesOff;
+	}
+
+	public static boolean bypass() {
+		return BYPASS.get();
+	}
+
+	public static void runWithBypass(Runnable action) {
+		BYPASS.set(true);
+
+		try {
+			action.run();
+		} finally {
+			BYPASS.set(false);
+		}
 	}
 
 	public static boolean densitySkips() {

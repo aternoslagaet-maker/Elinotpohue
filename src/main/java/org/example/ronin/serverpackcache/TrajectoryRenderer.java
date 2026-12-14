@@ -7,6 +7,7 @@ import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ExplosiveProjectileEntity;
 import net.minecraft.entity.projectile.FireworkRocketEntity;
 import net.minecraft.entity.projectile.FishingBobberEntity;
@@ -19,7 +20,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.TridentItem;
 import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 import org.example.ronin.mixin.PersistentProjectileAccessor;
 
 public final class TrajectoryRenderer {
@@ -77,7 +81,7 @@ public final class TrajectoryRenderer {
 			Vec3d velocity = projectile.getVelocity();
 
 			double[] physics = projectilePhysics(projectile);
-			drawFlight(lines, entry, camera, pos, velocity, physics[0], physics[1], color);
+			drawFlight(client, lines, entry, camera, projectile, pos, velocity, physics[0], physics[1], color, owner);
 		}
 
 		drawHeldPreview(self, lines, entry, camera);
@@ -130,7 +134,7 @@ public final class TrajectoryRenderer {
 
 		Vec3d origin = self.getEyePos();
 		Vec3d velocity = self.getRotationVec(1.0F).multiply(speed);
-		drawFlight(lines, entry, camera, origin, velocity, drag, gravity, COLOR_SELF);
+		drawFlight(MinecraftClient.getInstance(), lines, entry, camera, self, origin, velocity, drag, gravity, COLOR_SELF, self);
 	}
 
 	private static double[] projectilePhysics(ProjectileEntity projectile) {
@@ -149,9 +153,11 @@ public final class TrajectoryRenderer {
 		return new double[]{0.99, 0.03};
 	}
 
-	private static void drawFlight(VertexConsumer lines, MatrixStack.Entry entry, Vec3d camera, Vec3d start, Vec3d velocity, double drag, double gravity, int color) {
+	private static void drawFlight(MinecraftClient client, VertexConsumer lines, MatrixStack.Entry entry, Vec3d camera,
+		Entity raycastEntity, Vec3d start, Vec3d velocity, double drag, double gravity, int baseColor, Entity owner) {
 		Vec3d pos = start;
 		Vec3d vel = velocity;
+		int color = baseColor;
 
 		for (int i = 0; i < STEPS; i++) {
 			vel = vel.multiply(drag).subtract(0.0, gravity, 0.0);
@@ -159,6 +165,26 @@ public final class TrajectoryRenderer {
 
 			if (next.y < -64.0 || vel.lengthSquared() < 0.001) {
 				break;
+			}
+
+			BlockHitResult blockHit = client.world.raycast(new RaycastContext(
+				pos, next, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, raycastEntity
+			));
+
+			if (blockHit.getType() == HitResult.Type.BLOCK) {
+				drawSegment(lines, entry, camera, pos, blockHit.getPos(), color);
+				return;
+			}
+
+			for (PlayerEntity player : client.world.getPlayers()) {
+				if (player == owner) {
+					continue;
+				}
+
+				if (player.getBoundingBox().expand(0.25).contains(next)) {
+					drawSegment(lines, entry, camera, pos, next, 0xFFFF3333);
+					return;
+				}
 			}
 
 			drawSegment(lines, entry, camera, pos, next, color);

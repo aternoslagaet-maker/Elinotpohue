@@ -18,32 +18,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ParticleManagerMixin {
 	@Inject(method = "addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("HEAD"), cancellable = true)
 	private void elinotpohue$filterParticles(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ, CallbackInfoReturnable<Particle> cir) {
+		ParticleItemFilter.Decision decision = ParticleItemFilter.decide(x, y, z);
+
+		if (decision == ParticleItemFilter.Decision.FORCE_SPAWN) {
+			Particle particle = ((ParticleManagerInvoker) this).elinotpohue$createParticle(parameters, x, y, z, velocityX, velocityY, velocityZ);
+
+			if (particle != null) {
+				ParticleToggle.runWithBypass(() -> ((ParticleManager) (Object) this).addParticle(particle));
+			}
+
+			cir.setReturnValue(particle);
+			return;
+		}
+
 		if (ParticleToggle.isOff() || ParticleToggle.densitySkips()) {
 			cir.setReturnValue(null);
 			return;
 		}
 
-		ParticleItemFilter.Decision decision = ParticleItemFilter.decide(x, y, z);
-
-		switch (decision) {
-			case ALLOW -> {
-			}
-			case CANCEL -> cir.setReturnValue(null);
-			case FORCE_SPAWN -> {
-				Particle particle = ((ParticleManagerInvoker) this).elinotpohue$createParticle(parameters, x, y, z, velocityX, velocityY, velocityZ);
-
-				if (particle != null) {
-					((ParticleManager) (Object) this).addParticle(particle);
-				}
-
-				cir.setReturnValue(particle);
-			}
+		if (decision == ParticleItemFilter.Decision.CANCEL) {
+			cir.setReturnValue(null);
 		}
 	}
 
 	@Inject(method = "addParticle(Lnet/minecraft/client/particle/Particle;)V", at = @At("HEAD"), cancellable = true)
 	private void elinotpohue$filterParticleObject(Particle particle, CallbackInfo ci) {
-		if (ParticleToggle.isOff()) {
+		if (!ParticleToggle.bypass() && ParticleToggle.isOff()) {
 			ci.cancel();
 		}
 	}
