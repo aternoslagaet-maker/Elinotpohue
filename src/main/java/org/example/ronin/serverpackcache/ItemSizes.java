@@ -63,6 +63,10 @@ public final class ItemSizes {
 			return (float) config.heldScaleWeapons;
 		}
 
+		if (stack.getItem() instanceof BlockItem) {
+			return (float) config.heldScaleBlocks;
+		}
+
 		return (float) config.heldScaleItems;
 	}
 

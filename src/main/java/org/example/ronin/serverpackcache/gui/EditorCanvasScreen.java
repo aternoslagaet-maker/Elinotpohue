@@ -33,6 +33,10 @@ public class EditorCanvasScreen extends Screen {
 	private boolean eraseMode = false;
 	private boolean strokeErase = false;
 	private boolean painting = false;
+	private boolean pickingWheel = false;
+	private boolean hasLastPaint = false;
+	private double lastPaintX;
+	private double lastPaintY;
 	private boolean pipetteMode = false;
 	private boolean squareBrush = false;
 	private boolean panning = false;
@@ -496,14 +500,8 @@ public class EditorCanvasScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-		int dx = (int) click.x() - paletteCenterX;
-		int dy = (int) click.y() - paletteCenterY;
-
-		if (dx * dx + dy * dy <= PALETTE_RADIUS * PALETTE_RADIUS) {
-			double distance = Math.sqrt(dx * dx + dy * dy) / (double) PALETTE_RADIUS;
-			double hue = (Math.toDegrees(Math.atan2(dy, dx)) + 360.0) % 360.0 / 360.0;
-			brushColor = distance < 0.08 ? 0xFFFFFFFF : hsvColor(hue, distance);
-			eraseMode = false;
+		if (updateWheelColor(click.x(), click.y())) {
+			pickingWheel = true;
 			return true;
 		}
 
@@ -520,7 +518,8 @@ public class EditorCanvasScreen extends Screen {
 
 			painting = true;
 			strokeErase = click.button() == 1;
-			paintAt(click.x(), click.y());
+			hasLastPaint = false;
+			paintStroke(click.x(), click.y());
 			return true;
 		}
 
@@ -535,8 +534,13 @@ public class EditorCanvasScreen extends Screen {
 			return true;
 		}
 
+		if (pickingWheel) {
+			updateWheelColor(click.x(), click.y());
+			return true;
+		}
+
 		if (painting) {
-			paintAt(click.x(), click.y());
+			paintStroke(click.x(), click.y());
 			return true;
 		}
 
@@ -548,7 +552,48 @@ public class EditorCanvasScreen extends Screen {
 		painting = false;
 		strokeErase = false;
 		panning = false;
+		pickingWheel = false;
+		hasLastPaint = false;
 		return super.mouseReleased(click);
+	}
+
+	private boolean updateWheelColor(double mouseX, double mouseY) {
+		int dx = (int) mouseX - paletteCenterX;
+		int dy = (int) mouseY - paletteCenterY;
+
+		if (dx * dx + dy * dy > PALETTE_RADIUS * PALETTE_RADIUS) {
+			return false;
+		}
+
+		double distance = Math.sqrt(dx * dx + dy * dy) / (double) PALETTE_RADIUS;
+		double hue = (Math.toDegrees(Math.atan2(dy, dx)) + 360.0) % 360.0 / 360.0;
+		brushColor = distance < 0.08 ? 0xFFFFFFFF : hsvColor(hue, distance);
+		eraseMode = false;
+		return true;
+	}
+
+	private void paintStroke(double mouseX, double mouseY) {
+		if (!hasLastPaint) {
+			paintAt(mouseX, mouseY);
+			lastPaintX = mouseX;
+			lastPaintY = mouseY;
+			hasLastPaint = true;
+			return;
+		}
+
+		double dx = mouseX - lastPaintX;
+		double dy = mouseY - lastPaintY;
+		double distance = Math.sqrt(dx * dx + dy * dy);
+		double step = Math.max(1.0, scale / 2.0);
+		int steps = Math.max(1, (int) Math.ceil(distance / step));
+
+		for (int i = 1; i <= steps; i++) {
+			double t = i / (double) steps;
+			paintAt(lastPaintX + dx * t, lastPaintY + dy * t);
+		}
+
+		lastPaintX = mouseX;
+		lastPaintY = mouseY;
 	}
 
 	@Override

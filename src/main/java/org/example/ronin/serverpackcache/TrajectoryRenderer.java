@@ -3,19 +3,24 @@ package org.example.ronin.serverpackcache;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.FishingBobberEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ExplosiveProjectileEntity;
 import net.minecraft.entity.projectile.FireworkRocketEntity;
+import net.minecraft.entity.projectile.FishingBobberEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.thrown.ThrownEntity;
+import net.minecraft.item.BowItem;
+import net.minecraft.item.CrossbowItem;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.TridentItem;
+import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
+import org.example.ronin.mixin.PersistentProjectileAccessor;
 
 public final class TrajectoryRenderer {
 	private static final int STEPS = 40;
@@ -53,13 +58,17 @@ public final class TrajectoryRenderer {
 				continue;
 			}
 
+			if (projectile instanceof PersistentProjectileEntity persistent && ((PersistentProjectileAccessor) persistent).elinotpohue$isInGround()) {
+				continue;
+			}
+
 			Entity owner = projectile.getOwner();
 
 			if (config.trajectoryMode == 1 && owner != self) {
 				continue;
 			}
 
-			if (config.trajectoryMode == 2 && !(owner instanceof PlayerEntity player && self.isTeammate(player))) {
+			if (config.trajectoryMode == 2 && !(owner instanceof net.minecraft.entity.player.PlayerEntity player && self.isTeammate(player))) {
 				continue;
 			}
 
@@ -67,34 +76,93 @@ public final class TrajectoryRenderer {
 			Vec3d pos = projectile.getLerpedPos(tickProgress);
 			Vec3d velocity = projectile.getVelocity();
 
-			double drag;
-			double gravity;
+			double[] physics = projectilePhysics(projectile);
+			drawFlight(lines, entry, camera, pos, velocity, physics[0], physics[1], color);
+		}
 
-			if (projectile instanceof PersistentProjectileEntity) {
-				drag = 0.99;
-				gravity = 0.05;
-			} else if (projectile instanceof ThrownEntity) {
-				drag = 0.99;
-				gravity = 0.03;
-			} else if (projectile instanceof ExplosiveProjectileEntity) {
-				drag = 1.0;
-				gravity = 0.0;
-			} else {
-				drag = 0.99;
-				gravity = 0.03;
-			}
+		drawHeldPreview(self, lines, entry, camera);
+	}
 
-			for (int i = 0; i < STEPS; i++) {
-				velocity = velocity.multiply(drag).subtract(0.0, gravity, 0.0);
-				Vec3d next = pos.add(velocity);
+	private static void drawHeldPreview(ClientPlayerEntity self, VertexConsumer lines, MatrixStack.Entry entry, Vec3d camera) {
+		ItemStack held = self.getMainHandStack();
 
-				if (next.y < client.world.getBottomY() || velocity.lengthSquared() < 0.001) {
-					break;
+		if (held.isEmpty()) {
+			return;
+		}
+
+		double speed;
+		double gravity;
+		double drag;
+
+		if (held.isOf(Items.BOW)) {
+			float charge = 1.0F;
+
+			if (self.isUsingItem() && self.getActiveHand() == Hand.MAIN_HAND) {
+				charge = BowItem.getPullProgress(self.getItemUseTime());
+
+				if (charge < 0.1F) {
+					return;
 				}
-
-				drawSegment(lines, entry, camera, pos, next, color);
-				pos = next;
 			}
+
+			speed = charge * 3.0;
+			gravity = 0.05;
+			drag = 0.99;
+		} else if (held.isOf(Items.CROSSBOW)) {
+			if (!CrossbowItem.isCharged(held)) {
+				return;
+			}
+
+			speed = 3.15;
+			gravity = 0.05;
+			drag = 0.99;
+		} else if (held.getItem() instanceof TridentItem) {
+			speed = 2.5;
+			gravity = 0.05;
+			drag = 0.99;
+		} else if (held.isOf(Items.SNOWBALL) || held.isOf(Items.EGG) || held.isOf(Items.ENDER_PEARL)) {
+			speed = 1.5;
+			gravity = 0.03;
+			drag = 0.99;
+		} else {
+			return;
+		}
+
+		Vec3d origin = self.getEyePos();
+		Vec3d velocity = self.getRotationVec(1.0F).multiply(speed);
+		drawFlight(lines, entry, camera, origin, velocity, drag, gravity, COLOR_SELF);
+	}
+
+	private static double[] projectilePhysics(ProjectileEntity projectile) {
+		if (projectile instanceof PersistentProjectileEntity) {
+			return new double[]{0.99, 0.05};
+		}
+
+		if (projectile instanceof ThrownEntity) {
+			return new double[]{0.99, 0.03};
+		}
+
+		if (projectile instanceof ExplosiveProjectileEntity) {
+			return new double[]{1.0, 0.0};
+		}
+
+		return new double[]{0.99, 0.03};
+	}
+
+	private static void drawFlight(VertexConsumer lines, MatrixStack.Entry entry, Vec3d camera, Vec3d start, Vec3d velocity, double drag, double gravity, int color) {
+		Vec3d pos = start;
+		Vec3d vel = velocity;
+
+		for (int i = 0; i < STEPS; i++) {
+			vel = vel.multiply(drag).subtract(0.0, gravity, 0.0);
+			Vec3d next = pos.add(vel);
+
+			if (next.y < -64.0 || vel.lengthSquared() < 0.001) {
+				break;
+			}
+
+			drawSegment(lines, entry, camera, pos, next, color);
+			pos = next;
 		}
 	}
 
@@ -103,7 +171,7 @@ public final class TrajectoryRenderer {
 			return COLOR_SELF;
 		}
 
-		if (owner instanceof PlayerEntity player && self.isTeammate(player)) {
+		if (owner instanceof net.minecraft.entity.player.PlayerEntity player && self.isTeammate(player)) {
 			return COLOR_TEAM;
 		}
 

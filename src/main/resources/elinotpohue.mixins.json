@@ -18,9 +18,11 @@
 		"ParticleManagerInvoker",
 		"EntityRendererMixin",
 		"TntEntityRendererMixin",
+		"TntMinecartEntityRendererMixin",
 		"ClientWorldMixin",
 		"ItemEntityRendererMixin",
-		"HeldItemRendererMixin"
+		"HeldItemRendererMixin",
+		"PersistentProjectileAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
