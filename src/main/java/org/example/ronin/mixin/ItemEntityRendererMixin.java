@@ -20,7 +20,7 @@ public class ItemEntityRendererMixin {
 	}
 
 	@Inject(
-		method = "render(Lnet/minecraft/client/render/entity/state/ItemEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/OrderedRenderCommandQueue;Lnet/minecraft/client/render/CameraRenderState;)V",
+		method = "render(Lnet/minecraft/client/render/entity/state/ItemEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V",
 		at = @At("HEAD")
 	)
 	private void elinotpohue$applyScale(ItemEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera, CallbackInfo ci) {
