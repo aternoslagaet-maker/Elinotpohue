@@ -84,14 +84,41 @@ public final class TrajectoryRenderer {
 			drawFlight(client, lines, entry, camera, projectile, pos, velocity, physics[0], physics[1], color, owner);
 		}
 
-		drawHeldPreview(self, lines, entry, camera);
+		drawHeldPreviews(client, self, tickProgress, lines, entry, camera);
 	}
 
-	private static void drawHeldPreview(ClientPlayerEntity self, VertexConsumer lines, MatrixStack.Entry entry, Vec3d camera) {
-		ItemStack held = self.getMainHandStack();
+	private static void drawHeldPreviews(MinecraftClient client, ClientPlayerEntity self, float tickProgress, VertexConsumer lines, MatrixStack.Entry entry, Vec3d camera) {
+		ModConfig config = ModConfig.get();
+
+		for (PlayerEntity player : client.world.getPlayers()) {
+			boolean isSelf = player == self;
+
+			if (config.trajectoryMode == 1 && !isSelf) {
+				continue;
+			}
+
+			if (config.trajectoryMode == 2 && !isSelf && !self.isTeammate(player)) {
+				continue;
+			}
+
+			double[] shot = heldShotSpeed(player);
+
+			if (shot == null) {
+				continue;
+			}
+
+			Vec3d origin = player.getLerpedPos(tickProgress).add(0.0, player.getStandingEyeHeight(), 0.0);
+			Vec3d velocity = player.getRotationVec(tickProgress).multiply(shot[0]);
+			drawFlight(client, lines, entry, camera, player, origin, velocity, shot[2], shot[1],
+				isSelf ? COLOR_SELF : COLOR_OTHER, player);
+		}
+	}
+
+	private static double[] heldShotSpeed(PlayerEntity player) {
+		ItemStack held = player.getMainHandStack();
 
 		if (held.isEmpty()) {
-			return;
+			return null;
 		}
 
 		double speed;
@@ -101,11 +128,11 @@ public final class TrajectoryRenderer {
 		if (held.isOf(Items.BOW)) {
 			float charge = 1.0F;
 
-			if (self.isUsingItem() && self.getActiveHand() == Hand.MAIN_HAND) {
-				charge = BowItem.getPullProgress(self.getItemUseTime());
+			if (player.isUsingItem() && player.getActiveHand() == Hand.MAIN_HAND) {
+				charge = BowItem.getPullProgress(player.getItemUseTime());
 
 				if (charge < 0.1F) {
-					return;
+					return null;
 				}
 			}
 
@@ -114,7 +141,7 @@ public final class TrajectoryRenderer {
 			drag = 0.99;
 		} else if (held.isOf(Items.CROSSBOW)) {
 			if (!CrossbowItem.isCharged(held)) {
-				return;
+				return null;
 			}
 
 			speed = 3.15;
@@ -129,12 +156,10 @@ public final class TrajectoryRenderer {
 			gravity = 0.03;
 			drag = 0.99;
 		} else {
-			return;
+			return null;
 		}
 
-		Vec3d origin = self.getEyePos();
-		Vec3d velocity = self.getRotationVec(1.0F).multiply(speed);
-		drawFlight(MinecraftClient.getInstance(), lines, entry, camera, self, origin, velocity, drag, gravity, COLOR_SELF, self);
+		return new double[]{speed, gravity, drag};
 	}
 
 	private static double[] projectilePhysics(ProjectileEntity projectile) {
@@ -155,9 +180,11 @@ public final class TrajectoryRenderer {
 
 	private static void drawFlight(MinecraftClient client, VertexConsumer lines, MatrixStack.Entry entry, Vec3d camera,
 		Entity raycastEntity, Vec3d start, Vec3d velocity, double drag, double gravity, int baseColor, Entity owner) {
+		java.util.List<Vec3d> points = new java.util.ArrayList<>();
+		points.add(start);
 		Vec3d pos = start;
 		Vec3d vel = velocity;
-		int color = baseColor;
+		boolean hitPlayer = false;
 
 		for (int i = 0; i < STEPS; i++) {
 			vel = vel.multiply(drag).subtract(0.0, gravity, 0.0);
@@ -172,23 +199,33 @@ public final class TrajectoryRenderer {
 			));
 
 			if (blockHit.getType() == HitResult.Type.BLOCK) {
-				drawSegment(lines, entry, camera, pos, blockHit.getPos(), color);
-				return;
+				points.add(blockHit.getPos());
+				break;
 			}
+
+			points.add(next);
+			pos = next;
 
 			for (PlayerEntity player : client.world.getPlayers()) {
 				if (player == owner) {
 					continue;
 				}
 
-				if (player.getBoundingBox().expand(0.25).contains(next)) {
-					drawSegment(lines, entry, camera, pos, next, 0xFFFF3333);
-					return;
+				if (player.getBoundingBox().expand(0.4).contains(next)) {
+					hitPlayer = true;
+					break;
 				}
 			}
 
-			drawSegment(lines, entry, camera, pos, next, color);
-			pos = next;
+			if (hitPlayer) {
+				break;
+			}
+		}
+
+		int color = hitPlayer ? 0xFFFF3333 : baseColor;
+
+		for (int i = 1; i < points.size(); i++) {
+			drawSegment(lines, entry, camera, points.get(i - 1), points.get(i), color);
 		}
 	}
 

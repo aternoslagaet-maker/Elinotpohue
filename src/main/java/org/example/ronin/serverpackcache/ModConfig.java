@@ -36,6 +36,8 @@ public class ModConfig {
 	public double heldScaleItems = 1.0;
 	public double heldScaleWeapons = 1.0;
 	public double heldScaleBlocks = 1.0;
+	public double heldThirdPersonScale = 1.0;
+	public double heldOtherScale = 1.0;
 	public double droppedScaleBlocks = 1.0;
 	public double droppedScaleWeapons = 1.0;
 	public double droppedScaleItems = 1.0;

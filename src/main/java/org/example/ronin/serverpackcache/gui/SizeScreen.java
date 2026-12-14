@@ -30,6 +30,10 @@ public class SizeScreen extends Screen {
 			value -> ModConfig.get().heldScaleWeapons = value);
 		y = addCycler(y, "В руке — блоки", () -> (float) ModConfig.get().heldScaleBlocks,
 			value -> ModConfig.get().heldScaleBlocks = value);
+		y = addCycler(y, "В руке — множитель F5/фрикам", () -> (float) ModConfig.get().heldThirdPersonScale,
+			value -> ModConfig.get().heldThirdPersonScale = value);
+		y = addCycler(y, "В руке — у других игроков", () -> (float) ModConfig.get().heldOtherScale,
+			value -> ModConfig.get().heldOtherScale = value);
 		y = addCycler(y, "На земле — блоки", () -> (float) ModConfig.get().droppedScaleBlocks,
 			value -> ModConfig.get().droppedScaleBlocks = value);
 		y = addCycler(y, "На земле — оружие/инструменты", () -> (float) ModConfig.get().droppedScaleWeapons,
