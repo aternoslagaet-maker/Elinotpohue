@@ -126,9 +126,11 @@ public final class TrajectoryRenderer {
 
 		lines.vertex(entry, (float) (from.x - camera.x), (float) (from.y - camera.y), (float) (from.z - camera.z))
 			.color(color)
-			.normal(entry, nx, ny, nz);
+			.normal(entry, nx, ny, nz)
+			.lineWidth(2.0F);
 		lines.vertex(entry, (float) (to.x - camera.x), (float) (to.y - camera.y), (float) (to.z - camera.z))
 			.color(color)
-			.normal(entry, nx, ny, nz);
+			.normal(entry, nx, ny, nz)
+			.lineWidth(2.0F);
 	}
 }
