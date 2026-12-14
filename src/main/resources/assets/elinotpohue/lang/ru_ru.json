@@ -7,5 +7,10 @@
 	"key.elinotpohue.cmd3": "Команда/бинд 3",
 	"key.elinotpohue.cmd4": "Команда/бинд 4",
 	"key.elinotpohue.cmd5": "Команда/бинд 5",
-	"key.elinotpohue.cmd6": "Команда/бинд 6"
+	"key.elinotpohue.cmd6": "Команда/бинд 6",
+	"key.elinotpohue.marker1": "Метка 1 (СКМ по умолчанию)",
+	"key.elinotpohue.marker2": "Метка 2",
+	"key.elinotpohue.marker3": "Метка 3",
+	"key.elinotpohue.marker4": "Метка 4",
+	"key.elinotpohue.pie": "Пирог (F3 + подсветка trial-спавнеров)"
 }

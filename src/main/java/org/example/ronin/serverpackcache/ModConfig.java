@@ -29,8 +29,10 @@ public class ModConfig {
 
 	public boolean tntTimerEnabled = true;
 	public boolean tntPlacementNotify = true;
+	public float tntAlertVolume = 100.0F;
 	public int enemyGlowMode = 0;
 	public int enemyGlowColor = 0xFFFF5555;
+	public int enemyGlowDistance = 48;
 	public int trajectoryMode = 0;
 
 	public double heldScaleItems = 1.0;
@@ -45,6 +47,8 @@ public class ModConfig {
 	public Map<String, Double> droppedItemScales = new LinkedHashMap<>();
 
 	public String[] commandBinds = new String[6];
+	public String[] markerBinds = new String[4];
+	public String pvpStartPattern = "";
 
 	public static ModConfig get() {
 		if (instance == null) {

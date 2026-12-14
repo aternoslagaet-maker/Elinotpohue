@@ -25,8 +25,12 @@ public final class XpRepair {
 	private static final int CLICKS_PER_SECOND = 15;
 	private static final int TICKS_PER_SECOND = 20;
 
+	private static final int AVG_BOTTLE_DURABILITY = 14;
+
 	private static int cooldown;
 	private static int throwAccumulator;
+	private static int pendingRepair;
+	private static int lastDamage;
 	private static boolean active;
 
 	private XpRepair() {
@@ -62,6 +66,12 @@ public final class XpRepair {
 
 		int damage = armorDamage(player);
 
+		if (damage < lastDamage) {
+			pendingRepair = Math.max(0, pendingRepair - (lastDamage - damage));
+		}
+
+		lastDamage = damage;
+
 		if (damage <= 0) {
 			setActive(client, false);
 			client.player.sendMessage(Text.literal("Починка: броня целая, готово."), true);
@@ -71,6 +81,12 @@ public final class XpRepair {
 		if (damage < MIN_DAMAGE_TO_THROW) {
 			setActive(client, false);
 			client.player.sendMessage(Text.literal("Починка: почти готово, остановился, чтобы не перелить XP."), true);
+			return;
+		}
+
+		if (damage <= pendingRepair) {
+			setActive(client, false);
+			client.player.sendMessage(Text.literal("Починка: доливаю то, что в полёте — хватит."), true);
 			return;
 		}
 
@@ -104,6 +120,7 @@ public final class XpRepair {
 		}
 
 		throwAccumulator -= TICKS_PER_SECOND;
+		pendingRepair += AVG_BOTTLE_DURABILITY;
 		client.interactionManager.interactItem(player, Hand.MAIN_HAND);
 		player.swingHand(Hand.MAIN_HAND);
 	}
@@ -116,6 +133,8 @@ public final class XpRepair {
 		active = value;
 		cooldown = 0;
 		throwAccumulator = 0;
+		pendingRepair = 0;
+		lastDamage = client.player != null ? armorDamage(client.player) : 0;
 
 		if (value && client.player != null) {
 			client.player.sendMessage(Text.literal("Авто-починка запущена: кидаю пузырьки, пока броня не починена."), true);

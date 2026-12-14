@@ -32,6 +32,12 @@ public final class CombatFeatures {
 			return 0;
 		}
 
+		double maxDistance = Math.max(8, config.enemyGlowDistance);
+
+		if (self.squaredDistanceTo(player) > maxDistance * maxDistance) {
+			return 0;
+		}
+
 		if (config.enemyGlowMode == 2) {
 			return config.enemyGlowColor;
 		}
@@ -85,5 +91,6 @@ public final class CombatFeatures {
 
 		String message = tnt ? "⚠ ТНТ заложено рядом!" : "⚠ Карт с ТНТ рядом!";
 		client.player.sendMessage(Text.literal(message), true);
+		TntAlert.play(client, entity.getBlockPos());
 	}
 }

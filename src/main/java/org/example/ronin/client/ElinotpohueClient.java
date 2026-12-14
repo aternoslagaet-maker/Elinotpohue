@@ -9,6 +9,9 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.CachedPackManager;
+import org.example.ronin.serverpackcache.LegHints;
+import org.example.ronin.serverpackcache.PvpPredictor;
+import org.example.ronin.serverpackcache.PvpPredictorHud;
 import org.example.ronin.serverpackcache.ElinotpohueLogger;
 import org.example.ronin.serverpackcache.ModConfig;
 import org.example.ronin.serverpackcache.ServerPackCache;
@@ -24,6 +27,8 @@ public class ElinotpohueClient implements ClientModInitializer {
 	private static KeyBinding particlesKey;
 	private static KeyBinding xpRepairKey;
 	private static KeyBinding[] commandKeys;
+	private static KeyBinding[] markerKeys;
+	private static KeyBinding pieKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -44,6 +49,27 @@ public class ElinotpohueClient implements ClientModInitializer {
 
 		for (int i = 0; i < commandKeys.length; i++) {
 			commandKeys[i] = registerKey("key.elinotpohue.cmd" + (i + 1), GLFW.GLFW_KEY_UNKNOWN);
+		}
+
+		pieKey = registerKey("key.elinotpohue.pie", GLFW.GLFW_KEY_RIGHT_BRACKET);
+
+		LegHints.init();
+		PvpPredictor.init();
+		PvpPredictor.exportTemplate();
+
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((context, tickCounter) ->
+			PvpPredictorHud.render(context));
+
+		markerKeys = new KeyBinding[4];
+		markerKeys[0] = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+			"key.elinotpohue.marker1",
+			InputUtil.Type.MOUSE,
+			GLFW.GLFW_MOUSE_BUTTON_MIDDLE,
+			KeyBinding.Category.MISC
+		));
+
+		for (int i = 1; i < markerKeys.length; i++) {
+			markerKeys[i] = registerKey("key.elinotpohue.marker" + (i + 1), GLFW.GLFW_KEY_UNKNOWN);
 		}
 
 		WorldRenderEvents.AFTER_ENTITIES.register(TrajectoryRenderer::render);
@@ -74,6 +100,20 @@ public class ElinotpohueClient implements ClientModInitializer {
 					fireCommandBind(client, i);
 				}
 			}
+
+			for (int i = 0; i < markerKeys.length; i++) {
+				KeyBinding key = markerKeys[i];
+
+				while (key != null && key.wasPressed()) {
+					fireBind(client, ModConfig.get().markerBinds, i, "метка " + (i + 1));
+				}
+			}
+
+			while (pieKey.wasPressed()) {
+				if (client.debugHudEntryList != null) {
+					client.debugHudEntryList.toggleF3Enabled();
+				}
+			}
 		});
 
 		ElinotpohueLogger.LOGGER.info("Server pack cache initialized (settings screen on key B)");
@@ -89,13 +129,16 @@ public class ElinotpohueClient implements ClientModInitializer {
 	}
 
 	private static void fireCommandBind(MinecraftClient client, int index) {
-		String[] binds = ModConfig.get().commandBinds;
+		fireBind(client, ModConfig.get().commandBinds, index, "команда " + (index + 1));
+	}
+
+	private static void fireBind(MinecraftClient client, String[] binds, int index, String label) {
 		String command = binds != null && index < binds.length ? binds[index] : null;
 
 		if (command == null || command.isBlank()) {
 			if (client.player != null) {
 				client.player.sendMessage(Text.literal(
-					"Команда " + (index + 1) + " не задана: впиши её в config/elinotpohue.json → commandBinds[" + index + "]"
+					"Бинд не задан: Настройки (B) → Бой и мир → «Бинды команд и меток...»"
 				), true);
 			}
 

@@ -109,6 +109,45 @@ public class SettingsScreen extends Screen {
 			addDrawableChild(ButtonWidget.builder(Text.literal("Размеры предметов..."), button -> {
 				client.setScreen(new SizeScreen(this));
 			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Бинды команд и меток..."), button -> {
+				client.setScreen(new BindsScreen(this));
+			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+
+			int[] glowDistances = {32, 48, 64, 128, 0};
+			addDrawableChild(ButtonWidget.builder(Text.literal("Дистанция подсветки: " + (ModConfig.get().enemyGlowDistance <= 0 ? "всегда" : ModConfig.get().enemyGlowDistance + " блоков")), button -> {
+				int idx = 0;
+
+				for (int i = 0; i < glowDistances.length; i++) {
+					if (glowDistances[i] == ModConfig.get().enemyGlowDistance) {
+						idx = i;
+						break;
+					}
+				}
+
+				int next = glowDistances[(idx + 1) % glowDistances.length];
+				ModConfig.get().enemyGlowDistance = next;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Дистанция подсветки: " + (next <= 0 ? "всегда" : next + " блоков")));
+			}).dimensions(CONTENT_X, y + 26, colWidth, 20).build());
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Громкость ТНТ: " + (int) ModConfig.get().tntAlertVolume + "%"), button -> {
+				float[] steps = {0.0F, 25.0F, 50.0F, 75.0F, 100.0F, 150.0F, 200.0F};
+				int idx = 0;
+
+				for (int i = 0; i < steps.length; i++) {
+					if (Math.abs(steps[i] - ModConfig.get().tntAlertVolume) < 0.01F) {
+						idx = i;
+						break;
+					}
+				}
+
+				float next = steps[(idx + 1) % steps.length];
+				ModConfig.get().tntAlertVolume = next;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Громкость ТНТ: " + (int) next + "%"));
+			}).dimensions(CONTENT_X + colWidth + 10, y + 26, colWidth, 20).build());
+			y += 52;
 		} else {
 			y = addToggle(y, contentWidth, colWidth, "Частицы: ", value -> ModConfig.get().particlesOff = !value, () -> !ModConfig.get().particlesOff);
 
