@@ -11,9 +11,11 @@ import java.util.Date;
 import java.util.List;
 
 public class SettingsScreen extends Screen {
-	private static final int LIST_X = 20;
-	private static final int LIST_Y = 50;
-	private static final int ROW_HEIGHT = 24;
+	private static final int TABS_X = 10;
+	private static final int TABS_W = 120;
+	private static final int CONTENT_X = TABS_X + TABS_W + 10;
+	private static final int LIST_Y = 40;
+	private static final int ROW_HEIGHT = 20;
 
 	private final Screen parent;
 	private final ServerPackCache cache = new ServerPackCache();
@@ -21,6 +23,8 @@ public class SettingsScreen extends Screen {
 	private int selected = -1;
 	private int scrollOffset = 0;
 	private int listHeight;
+	private int tab = 0;
+	private static final String[] TABS = {"Сервер-паки", "Бой и мир", "Частицы"};
 
 	public SettingsScreen(Screen parent) {
 		super(Text.literal("Elinotpohue — Настройки"));
@@ -30,147 +34,141 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		listHeight = height - LIST_Y - 140;
-		int columns = 4;
-		int slotWidth = Math.max(96, (width - 20) / columns);
-		int rowT = height - 108;
-		int row0 = height - 82;
-		int row1 = height - 56;
-		int row2 = height - 30;
+		for (int i = 0; i < TABS.length; i++) {
+			final int index = i;
+			addDrawableChild(ButtonWidget.builder(Text.literal((tab == i ? "▶ " : "") + TABS[i]), button -> {
+				tab = index;
+				rebuild();
+			}).dimensions(TABS_X, LIST_Y + i * 26, TABS_W - 10, 22).build());
+		}
 
-		addDrawableChild(ButtonWidget.builder(enemyGlowLabel(), button -> {
-			ModConfig config = ModConfig.get();
-			config.enemyGlowMode = (config.enemyGlowMode + 1) % 3;
-			config.save();
-			button.setMessage(enemyGlowLabel());
-		}).dimensions(10, rowT, slotWidth - 8, 20).build());
+		int contentWidth = width - CONTENT_X - 20;
+		int colWidth = Math.max(110, (contentWidth - 10) / 2);
+		int y = LIST_Y;
 
-		addDrawableChild(ButtonWidget.builder(trajectoryLabel(), button -> {
-			ModConfig config = ModConfig.get();
-			config.trajectoryMode = (config.trajectoryMode + 1) % 4;
-			config.save();
-			button.setMessage(trajectoryLabel());
-		}).dimensions(10 + slotWidth, rowT, slotWidth - 8, 20).build());
+		if (tab == 0) {
+			y = addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
+			y = addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> ModConfig.get().overlayEnabled = value, () -> ModConfig.get().overlayEnabled);
+			y = addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
+			y = addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);
 
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Таймер ТНТ: ", ModConfig.get().tntTimerEnabled), button -> {
-			ModConfig.get().tntTimerEnabled = !ModConfig.get().tntTimerEnabled;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Таймер ТНТ: ", ModConfig.get().tntTimerEnabled));
-		}).dimensions(10 + 2 * slotWidth, rowT, slotWidth - 8, 20).build());
+			addDrawableChild(ButtonWidget.builder(Text.literal("Предпросмотр обновления"), button -> {
+				String key = currentServerKey();
 
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Уведом. ТНТ: ", ModConfig.get().tntPlacementNotify), button -> {
-			ModConfig.get().tntPlacementNotify = !ModConfig.get().tntPlacementNotify;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Уведом. ТНТ: ", ModConfig.get().tntPlacementNotify));
-		}).dimensions(10 + 3 * slotWidth, rowT, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Частицы: ", !ModConfig.get().particlesOff), button -> {
-			ModConfig.get().particlesOff = !ModConfig.get().particlesOff;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Частицы: ", !ModConfig.get().particlesOff));
-		}).dimensions(10, row0, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"), button -> {
-			org.example.ronin.serverpackcache.particles.ParticleToggle.cycleDensity(client);
-			button.setMessage(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"));
-		}).dimensions(10 + slotWidth, row0, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Авто-обновления: ", ModConfig.get().autoAcceptUpdates), button -> {
-			ModConfig.get().autoAcceptUpdates = !ModConfig.get().autoAcceptUpdates;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Авто-обновления: ", ModConfig.get().autoAcceptUpdates));
-		}).dimensions(10, row1, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Дельта-оверлей: ", ModConfig.get().overlayEnabled), button -> {
-			ModConfig.get().overlayEnabled = !ModConfig.get().overlayEnabled;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Дельта-оверлей: ", ModConfig.get().overlayEnabled));
-		}).dimensions(10 + slotWidth, row1, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Предпросмотр: ", ModConfig.get().showPreviewBeforeApply), button -> {
-			ModConfig.get().showPreviewBeforeApply = !ModConfig.get().showPreviewBeforeApply;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Предпросмотр: ", ModConfig.get().showPreviewBeforeApply));
-		}).dimensions(10 + 2 * slotWidth, row1, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Частицы поверх запрета: ", ModConfig.get().forceCustomItemParticles), button -> {
-			ModConfig.get().forceCustomItemParticles = !ModConfig.get().forceCustomItemParticles;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Частицы поверх запрета: ", ModConfig.get().forceCustomItemParticles));
-		}).dimensions(10 + 3 * slotWidth, row1, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(Text.literal("Размеры предметов..."), button -> {
-			client.setScreen(new SizeScreen(this));
-		}).dimensions(10 + 2 * slotWidth, row0, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(Text.literal("Частицы..."), button -> {
-			client.setScreen(new ParticleScreen(this));
-		}).dimensions(10, row2, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур..."), button -> {
-			client.setScreen(new EditorListScreen(this, currentServerKey()));
-		}).dimensions(10 + slotWidth, row2, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(Text.literal("Предпросмотр обновления"), button -> {
-			String key = currentServerKey();
-
-			if (key != null && cache.loadDiffManifest(key).isPresent()) {
-				String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
-				client.setScreen(new DiffScreen(this, client, key, packId != null ? java.util.UUID.fromString(packId) : java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
-			} else if (client.player != null) {
-				client.player.sendMessage(Text.literal("Нет сохранённого diff для выбранного сервера."), false);
-			}
-		}).dimensions(10 + 2 * slotWidth, row2, slotWidth - 8, 20).build());
-
-		addDrawableChild(ButtonWidget.builder(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks), button -> {
-			ModConfig.get().blockServerPacks = !ModConfig.get().blockServerPacks;
-			ModConfig.get().save();
-			button.setMessage(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks));
-
-			if (ModConfig.get().blockServerPacks) {
-				var loader = client.getServerResourcePackProvider();
-
-				if (loader != null) {
-					org.example.ronin.serverpackcache.CachedPackManager.removeAllInternal(loader);
+				if (key != null && cache.loadDiffManifest(key).isPresent()) {
+					String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
+					client.setScreen(new DiffScreen(this, client, key, packId != null ? java.util.UUID.fromString(packId) : java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+				} else if (client.player != null) {
+					client.player.sendMessage(Text.literal("Нет сохранённого diff для выбранного сервера."), false);
 				}
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
 
-				if (client.player != null) {
-					client.player.sendMessage(Text.literal("Серверные паки запрещены: загрузка и обновление отключены."), false);
+			addDrawableChild(ButtonWidget.builder(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks), button -> {
+				ModConfig.get().blockServerPacks = !ModConfig.get().blockServerPacks;
+				ModConfig.get().save();
+				button.setMessage(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks));
+
+				if (ModConfig.get().blockServerPacks) {
+					var loader = client.getServerResourcePackProvider();
+
+					if (loader != null) {
+						org.example.ronin.serverpackcache.CachedPackManager.removeAllInternal(loader);
+					}
+
+					if (client.player != null) {
+						client.player.sendMessage(Text.literal("Серверные паки запрещены: загрузка и обновление отключены."), false);
+					}
 				}
-			}
-		}).dimensions(10 + 3 * slotWidth, row2, slotWidth - 8, 20).build());
+			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			y += 26;
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш"), button -> {
-			String key = currentServerKey();
+			addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш выбранного"), button -> {
+				String key = currentServerKey();
 
-			if (key != null) {
-				try {
-					cache.deleteServerCache(key);
-				} catch (Exception e) {
-					org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to clear cache for {}", key, e);
+				if (key != null) {
+					try {
+						cache.deleteServerCache(key);
+					} catch (Exception e) {
+						org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to clear cache for {}", key, e);
+					}
+
+					servers = cache.listServers();
+					selected = -1;
 				}
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+		} else if (tab == 1) {
+			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);
+			y = addCycler(y, contentWidth, colWidth, "Траектории: ", 4, () -> ModConfig.get().trajectoryMode, value -> ModConfig.get().trajectoryMode = value, TRAJECTORY_NAMES);
+			y = addToggle(y, contentWidth, colWidth, "Таймер ТНТ: ", value -> ModConfig.get().tntTimerEnabled = value, () -> ModConfig.get().tntTimerEnabled);
+			y = addToggle(y, contentWidth, colWidth, "Уведом. ТНТ: ", value -> ModConfig.get().tntPlacementNotify = value, () -> ModConfig.get().tntPlacementNotify);
 
-				servers = cache.listServers();
-				selected = -1;
-			}
-		}).dimensions(10 + 3 * slotWidth - 88, row2, 80, 20).build());
+			addDrawableChild(ButtonWidget.builder(Text.literal("Размеры предметов..."), button -> {
+				client.setScreen(new SizeScreen(this));
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+		} else {
+			y = addToggle(y, contentWidth, colWidth, "Частицы: ", value -> ModConfig.get().particlesOff = !value, () -> !ModConfig.get().particlesOff);
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"), button -> {
+				org.example.ronin.serverpackcache.particles.ParticleToggle.cycleDensity(client);
+				button.setMessage(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"));
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			y += 26;
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Фильтр частиц..."), button -> {
+				client.setScreen(new ParticleScreen(this));
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+		}
+
+		listHeight = Math.max(60, height - listTopY() - 40);
 
 		addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
-			.dimensions(width - 88, row2, 80, 20).build());
+			.dimensions(width - 88, height - 30, 80, 20).build());
+	}
+
+	private static final String[] ENEMY_GLOW_NAMES = {"Выкл", "Враги", "Все игроки"};
+	private static final String[] TRAJECTORY_NAMES = {"Выкл", "Только я", "Тиммейты", "Все"};
+
+	private interface ToggleGet {
+		boolean get();
+	}
+
+	private interface ToggleSet {
+		void set(boolean value);
+	}
+
+	private interface IntGet {
+		int get();
+	}
+
+	private interface IntSet {
+		void set(int value);
+	}
+
+	private int addToggle(int y, int contentWidth, int colWidth, String prefix, ToggleSet setter, ToggleGet getter) {
+		addDrawableChild(ButtonWidget.builder(toggleLabel(prefix, getter.get()), button -> {
+			setter.set(!getter.get());
+			ModConfig.get().save();
+			button.setMessage(toggleLabel(prefix, getter.get()));
+		}).dimensions(CONTENT_X, y, colWidth, 20).build());
+		return y + 26;
+	}
+
+	private int addCycler(int y, int contentWidth, int colWidth, String prefix, int count, IntGet getter, IntSet setter, String[] names) {
+		addDrawableChild(ButtonWidget.builder(Text.literal(prefix + names[Math.floorMod(getter.get(), count)]), button -> {
+			setter.set((getter.get() + 1) % count);
+			ModConfig.get().save();
+			button.setMessage(Text.literal(prefix + names[Math.floorMod(getter.get(), count)]));
+		}).dimensions(CONTENT_X, y, colWidth, 20).build());
+		return y + 26;
+	}
+
+	private void rebuild() {
+		clearChildren();
+		init();
 	}
 
 	private Text toggleLabel(String prefix, boolean value) {
 		return Text.literal(prefix + UiHelper.onOff(value));
-	}
-
-	private Text enemyGlowLabel() {
-		String[] names = {"Выкл", "Враги", "Все игроки"};
-		return Text.literal("Подсветка врагов: " + names[Math.floorMod(ModConfig.get().enemyGlowMode, names.length)]);
-	}
-
-	private Text trajectoryLabel() {
-		String[] names = {"Выкл", "Только я", "Тиммейты", "Все"};
-		return Text.literal("Траектории: " + names[Math.floorMod(ModConfig.get().trajectoryMode, names.length)]);
 	}
 
 	private String currentServerKey() {
@@ -183,40 +181,60 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+		UiHelper.drawSodiumBackground(context, width, height);
+		context.drawTextWithShadow(textRenderer, "Elinotpohue", 12, 9, UiHelper.SODIUM_TEXT);
+		context.drawTextWithShadow(textRenderer, "Настройки", CONTENT_X, 9, UiHelper.SODIUM_ACCENT);
+
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, "Elinotpohue — Настройки", width / 2, 15, UiHelper.HEADER_COLOR);
 
-		if (servers.isEmpty()) {
-			context.drawTextWithShadow(textRenderer, "Нет кэшированных серверных паков.", LIST_X + 4, LIST_Y + 8, UiHelper.DIM_TEXT_COLOR);
-			context.drawTextWithShadow(textRenderer, "Зайдите на сервер — пак появится здесь после первой загрузки.", LIST_X + 4, LIST_Y + 24, UiHelper.DIM_TEXT_COLOR);
-			return;
-		}
+		if (tab == 0 && !servers.isEmpty()) {
+			int contentWidth = width - CONTENT_X - 20;
+			int panelHeight = Math.max(listHeight - 0, 60);
+			UiHelper.drawPanel(context, CONTENT_X, listTopY(), contentWidth, panelHeight);
 
-		int visibleRows = listHeight / ROW_HEIGHT;
-		int maxOffset = Math.max(0, servers.size() - visibleRows);
-		scrollOffset = Math.min(scrollOffset, maxOffset);
+			int visibleRows = panelHeight / ROW_HEIGHT;
+			int maxOffset = Math.max(0, servers.size() - visibleRows);
+			scrollOffset = Math.min(scrollOffset, maxOffset);
 
-		UiHelper.drawPanel(context, LIST_X, LIST_Y, width - 2 * LIST_X, listHeight);
+			for (int row = 0; row < visibleRows; row++) {
+				int index = scrollOffset + row;
 
-		for (int row = 0; row < visibleRows; row++) {
-			int index = scrollOffset + row;
+				if (index >= servers.size()) {
+					break;
+				}
 
-			if (index >= servers.size()) {
-				break;
+				ServerPackCache.CachedServer server = servers.get(index);
+				int y = listTopY() + row * ROW_HEIGHT;
+				boolean hovered = UiHelper.inRect(mouseX, mouseY, CONTENT_X, y, contentWidth, ROW_HEIGHT);
+				int background = index == selected ? UiHelper.SELECTED_ROW_COLOR : hovered ? UiHelper.SODIUM_ROW_HOVER : UiHelper.SODIUM_ROW;
+				context.fill(CONTENT_X + 1, y + 1, CONTENT_X + contentWidth - 1, y + ROW_HEIGHT - 1, background);
+
+				context.drawTextWithShadow(textRenderer, "Сервер " + shortKey(server.serverKey()), CONTENT_X + 8, y + 3, UiHelper.SODIUM_TEXT);
+				String info = (server.url() != null ? server.url() : "?")
+					+ " — " + UiHelper.humanBytes(server.bytes())
+					+ ", " + (server.timestamp() > 0 ? new Date(server.timestamp()).toString() : "?");
+				context.drawTextWithShadow(textRenderer, trim(info, contentWidth - 20), CONTENT_X + 8, y + 12, UiHelper.SODIUM_DIM);
 			}
-
-			ServerPackCache.CachedServer server = servers.get(index);
-			int y = LIST_Y + row * ROW_HEIGHT;
-			boolean hovered = UiHelper.inRect(mouseX, mouseY, LIST_X, y, width - 2 * LIST_X, ROW_HEIGHT);
-			int background = index == selected ? UiHelper.SELECTED_ROW_COLOR : hovered ? UiHelper.ROW_COLOR : 0;
-			context.fill(LIST_X + 1, y + 1, LIST_X + width - 2 * LIST_X - 1, y + ROW_HEIGHT - 1, background);
-
-			context.drawTextWithShadow(textRenderer, "Сервер " + shortKey(server.serverKey()), LIST_X + 8, y + 3, UiHelper.TEXT_COLOR);
-			String info = (server.url() != null ? server.url() : "?")
-				+ " — " + UiHelper.humanBytes(server.bytes())
-				+ ", " + (server.timestamp() > 0 ? new Date(server.timestamp()).toString() : "?");
-			context.drawTextWithShadow(textRenderer, info, LIST_X + 8, y + 13, UiHelper.DIM_TEXT_COLOR);
+		} else if (tab == 0) {
+			context.drawTextWithShadow(textRenderer, "Нет кэшированных серверных паков.", CONTENT_X, listTopY() + 8, UiHelper.SODIUM_DIM);
+			context.drawTextWithShadow(textRenderer, "Зайдите на сервер — пак появится здесь после первой загрузки.", CONTENT_X, listTopY() + 22, UiHelper.SODIUM_DIM);
 		}
+	}
+
+	private int listTopY() {
+		return tab == 0 ? 196 : 40;
+	}
+
+	private String trim(String text, int maxWidth) {
+		if (textRenderer.getWidth(text) <= maxWidth) {
+			return text;
+		}
+
+		while (text.length() > 3 && textRenderer.getWidth(text + "...") > maxWidth) {
+			text = text.substring(1);
+		}
+
+		return "..." + text;
 	}
 
 	private String shortKey(String key) {
@@ -225,20 +243,24 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-		int visibleRows = listHeight / ROW_HEIGHT;
+		if (tab == 0 && !servers.isEmpty()) {
+			int contentWidth = width - CONTENT_X - 20;
+			int panelHeight = Math.max(listHeight, 60);
+			int visibleRows = panelHeight / ROW_HEIGHT;
 
-		for (int row = 0; row < visibleRows; row++) {
-			int index = scrollOffset + row;
+			for (int row = 0; row < visibleRows; row++) {
+				int index = scrollOffset + row;
 
-			if (index >= servers.size()) {
-				break;
-			}
+				if (index >= servers.size()) {
+					break;
+				}
 
-			int y = LIST_Y + row * ROW_HEIGHT;
+				int y = listTopY() + row * ROW_HEIGHT;
 
-			if (UiHelper.inRect(click.x(), click.y(), LIST_X, y, width - 2 * LIST_X, ROW_HEIGHT)) {
-				selected = index;
-				return true;
+				if (UiHelper.inRect(click.x(), click.y(), CONTENT_X, y, contentWidth, ROW_HEIGHT)) {
+					selected = index;
+					return true;
+				}
 			}
 		}
 
@@ -247,9 +269,13 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-		int visibleRows = listHeight / ROW_HEIGHT;
-		int maxOffset = Math.max(0, servers.size() - visibleRows);
-		scrollOffset = Math.max(0, Math.min(maxOffset, scrollOffset - (int) Math.signum(vertical)));
+		if (tab == 0 && !servers.isEmpty()) {
+			int panelHeight = Math.max(listHeight, 60);
+			int visibleRows = panelHeight / ROW_HEIGHT;
+			int maxOffset = Math.max(0, servers.size() - visibleRows);
+			scrollOffset = Math.max(0, Math.min(maxOffset, scrollOffset - (int) Math.signum(vertical)));
+		}
+
 		return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
 	}
 

@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.ServerPackCache;
 import org.example.ronin.serverpackcache.ServerPackCacheState;
@@ -21,6 +22,8 @@ public class EditorListScreen extends Screen {
 	private final List<String> textures = new ArrayList<>();
 	private int scrollOffset = 0;
 	private int listHeight;
+	private TextFieldWidget searchField;
+	private List<String> allTextures = new ArrayList<>();
 
 	public EditorListScreen(Screen parent, String serverKey) {
 		super(Text.literal("Редактор текстур"));
@@ -30,18 +33,39 @@ public class EditorListScreen extends Screen {
 
 	@Override
 	protected void init() {
-		textures.clear();
+		allTextures.clear();
 
 		if (serverKey != null) {
 			for (String path : cache.mergedEntries(serverKey).keySet()) {
 				if (path.endsWith(".png") && path.contains("/textures/")) {
-					textures.add(path);
+					allTextures.add(path);
 				}
 			}
 		}
 
+		String previous = searchField != null ? searchField.getText() : "";
+		searchField = new TextFieldWidget(textRenderer, LIST_X, 28, width - 2 * LIST_X, 18, Text.literal("Поиск"));
+		searchField.setMaxLength(128);
+		searchField.setText(previous);
+		searchField.setChangedListener(value -> {
+			applyFilter();
+			scrollOffset = 0;
+		});
+		addDrawableChild(searchField);
 		listHeight = height - LIST_Y - 40;
 		addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> close()).dimensions(width - 100, height - 30, 80, 20).build());
+		applyFilter();
+	}
+
+	private void applyFilter() {
+		String query = searchField.getText().toLowerCase(java.util.Locale.ROOT).trim();
+		textures.clear();
+
+		for (String path : allTextures) {
+			if (query.isEmpty() || path.toLowerCase(java.util.Locale.ROOT).contains(query)) {
+				textures.add(path);
+			}
+		}
 	}
 
 	@Override
@@ -56,8 +80,13 @@ public class EditorListScreen extends Screen {
 
 		UiHelper.drawPanel(context, LIST_X, LIST_Y, width - 2 * LIST_X, listHeight);
 
-		if (textures.isEmpty()) {
+		if (serverKey != null && allTextures.isEmpty()) {
 			context.drawTextWithShadow(textRenderer, "Текстуры не найдены (нужен кэшированный серверный пак).", LIST_X + 8, LIST_Y + 8, UiHelper.DIM_TEXT_COLOR);
+			return;
+		}
+
+		if (textures.isEmpty()) {
+			context.drawTextWithShadow(textRenderer, "Ничего не найдено по запросу.", LIST_X + 8, LIST_Y + 8, UiHelper.DIM_TEXT_COLOR);
 			return;
 		}
 

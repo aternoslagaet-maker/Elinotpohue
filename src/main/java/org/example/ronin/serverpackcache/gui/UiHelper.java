@@ -11,7 +11,21 @@ public final class UiHelper {
 	public static final int SELECTED_ROW_COLOR = 0x80303058;
 	public static final int BORDER_COLOR = 0xFF505058;
 
+	public static final int SODIUM_BG = 0xE40E0E14;
+	public static final int SODIUM_PANEL = 0xF414141C;
+	public static final int SODIUM_ROW = 0xFF1C1C26;
+	public static final int SODIUM_ROW_HOVER = 0xFF262632;
+	public static final int SODIUM_ACCENT = 0xFF3B82F6;
+	public static final int SODIUM_TEXT = 0xFFE8E8EC;
+	public static final int SODIUM_DIM = 0xFF8B8B96;
+
 	private UiHelper() {
+	}
+
+	public static void drawSodiumBackground(DrawContext context, int screenWidth, int screenHeight) {
+		context.fill(0, 0, screenWidth, screenHeight, SODIUM_BG);
+		context.fill(0, 0, screenWidth, 26, SODIUM_PANEL);
+		context.fill(0, 26, screenWidth, 27, BORDER_COLOR);
 	}
 
 	public static boolean inRect(double mx, double my, int x, int y, int width, int height) {
