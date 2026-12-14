@@ -18,12 +18,15 @@ import net.minecraft.world.RaycastContext;
 
 public final class XpRepair {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-	private static final int THROW_INTERVAL_TICKS = 10;
-	private static final int MIN_DAMAGE_TO_THROW = 6;
+		private static final int MIN_DAMAGE_TO_THROW = 6;
 	private static final float MIN_DOWNWARD_PITCH = 10.0F;
 	private static final double WALL_DISTANCE = 1.0;
 
+	private static final int CLICKS_PER_SECOND = 15;
+	private static final int TICKS_PER_SECOND = 20;
+
 	private static int cooldown;
+	private static int throwAccumulator;
 	private static boolean active;
 
 	private XpRepair() {
@@ -94,9 +97,15 @@ public final class XpRepair {
 			return;
 		}
 
+		throwAccumulator += CLICKS_PER_SECOND;
+
+		if (throwAccumulator < TICKS_PER_SECOND) {
+			return;
+		}
+
+		throwAccumulator -= TICKS_PER_SECOND;
 		client.interactionManager.interactItem(player, Hand.MAIN_HAND);
 		player.swingHand(Hand.MAIN_HAND);
-		cooldown = THROW_INTERVAL_TICKS;
 	}
 
 	private static void setActive(MinecraftClient client, boolean value) {
@@ -106,6 +115,7 @@ public final class XpRepair {
 
 		active = value;
 		cooldown = 0;
+		throwAccumulator = 0;
 
 		if (value && client.player != null) {
 			client.player.sendMessage(Text.literal("Авто-починка запущена: кидаю пузырьки, пока броня не починена."), true);

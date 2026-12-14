@@ -82,6 +82,10 @@ public class SettingsScreen extends Screen {
 			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
 			y += 26;
 
+			addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур..."), button -> {
+				client.setScreen(new EditorListScreen(this, currentServerKey()));
+			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+
 			addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш выбранного"), button -> {
 				String key = currentServerKey();
 
