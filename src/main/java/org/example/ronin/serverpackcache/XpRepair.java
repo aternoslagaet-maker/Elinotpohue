@@ -20,8 +20,8 @@ public final class XpRepair {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 	private static final int THROW_INTERVAL_TICKS = 10;
 	private static final int MIN_DAMAGE_TO_THROW = 6;
-	private static final float MIN_DOWNWARD_PITCH = -25.0F;
-	private static final double WALL_DISTANCE = 1.3;
+	private static final float MIN_DOWNWARD_PITCH = -20.0F;
+	private static final double WALL_DISTANCE = 1.0;
 
 	private static int cooldown;
 	private static boolean active;
@@ -29,8 +29,8 @@ public final class XpRepair {
 	private XpRepair() {
 	}
 
-	public static void tick(MinecraftClient client, boolean pressed) {
-		if (pressed) {
+	public static void tick(MinecraftClient client, int pressCount) {
+		for (int i = 0; i < pressCount; i++) {
 			setActive(client, !active);
 		}
 
@@ -89,6 +89,7 @@ public final class XpRepair {
 
 		if (inventory.getSelectedSlot() != bottleSlot) {
 			inventory.setSelectedSlot(bottleSlot);
+			client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket(bottleSlot));
 			cooldown = 2;
 			return;
 		}

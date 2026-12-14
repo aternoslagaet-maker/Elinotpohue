@@ -59,7 +59,13 @@ public class ElinotpohueClient implements ClientModInitializer {
 				ParticleToggle.toggle(client);
 			}
 
-			XpRepair.tick(client, xpRepairKey.isPressed());
+			int repairPresses = 0;
+
+			while (xpRepairKey.wasPressed()) {
+				repairPresses++;
+			}
+
+			XpRepair.tick(client, repairPresses);
 
 			for (int i = 0; i < commandKeys.length; i++) {
 				KeyBinding key = commandKeys[i];

@@ -27,7 +27,7 @@ import net.minecraft.world.RaycastContext;
 import org.example.ronin.mixin.PersistentProjectileAccessor;
 
 public final class TrajectoryRenderer {
-	private static final int STEPS = 40;
+	private static final int STEPS = 200;
 	private static final int COLOR_SELF = 0xFF55FF55;
 	private static final int COLOR_TEAM = 0xFF55AAFF;
 	private static final int COLOR_OTHER = 0xFFFF5555;
@@ -184,7 +184,7 @@ public final class TrajectoryRenderer {
 		points.add(start);
 		Vec3d pos = start;
 		Vec3d vel = velocity;
-		boolean hitPlayer = false;
+		int playerHitIndex = -1;
 
 		for (int i = 0; i < STEPS; i++) {
 			vel = vel.multiply(drag).subtract(0.0, gravity, 0.0);
@@ -206,25 +206,22 @@ public final class TrajectoryRenderer {
 			points.add(next);
 			pos = next;
 
-			for (PlayerEntity player : client.world.getPlayers()) {
-				if (player == owner) {
-					continue;
-				}
+			if (playerHitIndex < 0) {
+				for (PlayerEntity player : client.world.getPlayers()) {
+					if (player == owner) {
+						continue;
+					}
 
-				if (player.getBoundingBox().expand(0.4).contains(next)) {
-					hitPlayer = true;
-					break;
+					if (player.getBoundingBox().expand(0.1).contains(next)) {
+						playerHitIndex = points.size() - 1;
+						break;
+					}
 				}
-			}
-
-			if (hitPlayer) {
-				break;
 			}
 		}
 
-		int color = hitPlayer ? 0xFFFF3333 : baseColor;
-
 		for (int i = 1; i < points.size(); i++) {
+			int color = playerHitIndex >= 0 && i >= playerHitIndex ? 0xFFFF3333 : baseColor;
 			drawSegment(lines, entry, camera, points.get(i - 1), points.get(i), color);
 		}
 	}
