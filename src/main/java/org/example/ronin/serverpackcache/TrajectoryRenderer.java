@@ -139,8 +139,10 @@ public final class TrajectoryRenderer {
 			speed = charge * 3.0;
 			gravity = 0.05;
 			drag = 0.99;
-		} else if (held.isOf(Items.CROSSBOW)) {
-			if (!CrossbowItem.isCharged(held)) {
+		} else if (held.isOf(Items.CROSSBOW) || looksLikeCrossbow(held)) {
+			boolean loading = player.isUsingItem() && player.getActiveHand() == Hand.MAIN_HAND;
+
+			if (!CrossbowItem.isCharged(held) && !loading) {
 				return null;
 			}
 
@@ -160,6 +162,11 @@ public final class TrajectoryRenderer {
 		}
 
 		return new double[]{speed, gravity, drag};
+	}
+
+	private static boolean looksLikeCrossbow(ItemStack stack) {
+		String id = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+		return id.contains("crossbow") || id.contains("arbalest") || id.contains("arbalet");
 	}
 
 	private static double[] projectilePhysics(ProjectileEntity projectile) {
@@ -220,8 +227,9 @@ public final class TrajectoryRenderer {
 			}
 		}
 
+		int color = playerHitIndex >= 0 ? 0xFFFF3333 : baseColor;
+
 		for (int i = 1; i < points.size(); i++) {
-			int color = playerHitIndex >= 0 && i >= playerHitIndex ? 0xFFFF3333 : baseColor;
 			drawSegment(lines, entry, camera, points.get(i - 1), points.get(i), color);
 		}
 	}

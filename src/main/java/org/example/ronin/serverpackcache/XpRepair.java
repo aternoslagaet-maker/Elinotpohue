@@ -20,7 +20,7 @@ public final class XpRepair {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 	private static final int THROW_INTERVAL_TICKS = 10;
 	private static final int MIN_DAMAGE_TO_THROW = 6;
-	private static final float MIN_DOWNWARD_PITCH = -20.0F;
+	private static final float MIN_DOWNWARD_PITCH = -10.0F;
 	private static final double WALL_DISTANCE = 1.0;
 
 	private static int cooldown;

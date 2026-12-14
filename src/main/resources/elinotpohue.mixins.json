@@ -17,6 +17,7 @@
 		"ParticleManagerMixin",
 		"ParticleManagerInvoker",
 		"EntityRendererMixin",
+		"EntityMixin",
 		"TntEntityRendererMixin",
 		"TntMinecartEntityRendererMixin",
 		"ClientWorldMixin",
