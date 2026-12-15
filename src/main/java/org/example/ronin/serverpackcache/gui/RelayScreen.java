@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.ModConfig;
@@ -27,13 +28,13 @@ public class RelayScreen extends Screen {
 	protected void init() {
 		int y = 34;
 
-		addDrawableChild(ButtonWidget.builder(hostLabel(), button -> {
+		addDrawableChild(new SodiumButton(20, y, 150, 20, hostLabel(), button -> {
 			ModConfig config = ModConfig.get();
 			config.relayAutoConnect = "";
 			config.save();
 			RelayManager.host(config.relayPort);
 			rebuild();
-		}).dimensions(20, y, 150, 20).build());
+		}));
 
 		y += 24;
 
@@ -41,7 +42,7 @@ public class RelayScreen extends Screen {
 		addressField.setMaxLength(128);
 		addressField.setText(ModConfig.get().relayLastAddress);
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Подключиться"), button -> {
+		addDrawableChild(new SodiumButton(226, y, 100, 20, Text.literal("Подключиться"), button -> {
 			String address = addressField.getText().trim();
 
 			if (!address.isEmpty()) {
@@ -52,34 +53,57 @@ public class RelayScreen extends Screen {
 				RelayManager.connect(address);
 				rebuild();
 			}
-		}).dimensions(226, y, 100, 20).build());
+		}));
 
 		y += 24;
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Отключить"), button -> {
+		addDrawableChild(new SodiumButton(20, y, 100, 20, Text.literal("Отключить"), button -> {
 			RelayManager.stop();
 			rebuild();
-		}).dimensions(20, y, 100, 20).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(
-			Text.literal("Делиться инвентарём: " + UiHelper.onOff(ModConfig.get().relayShareInventory)),
+		addDrawableChild(new SodiumButton(130, y, 190, 20, Text.literal("Делиться инвентарём: " + UiHelper.onOff(ModConfig.get().relayShareInventory)),
 			button -> {
 				ModConfig config = ModConfig.get();
 				config.relayShareInventory = !config.relayShareInventory;
 				config.save();
 				rebuild();
-			}
-		).dimensions(130, y, 190, 20).build());
+			}));
 
-		addDrawableChild(ButtonWidget.builder(
-			Text.literal("Эндер-сундук: " + UiHelper.onOff(ModConfig.get().relayShareEnderChest)),
+		addDrawableChild(new SodiumButton(330, y, 150, 20, Text.literal("Эндер-сундук: " + UiHelper.onOff(ModConfig.get().relayShareEnderChest)),
 			button -> {
 				ModConfig config = ModConfig.get();
 				config.relayShareEnderChest = !config.relayShareEnderChest;
 				config.save();
 				rebuild();
+			}));
+	}
+
+	private static String lanAddress() {
+		try {
+			java.util.Enumeration<java.net.NetworkInterface> interfaces = java.net.NetworkInterface.getNetworkInterfaces();
+
+			while (interfaces.hasMoreElements()) {
+				java.net.NetworkInterface networkInterface = interfaces.nextElement();
+
+				if (!networkInterface.isUp() || networkInterface.isLoopback()) {
+					continue;
+				}
+
+				java.util.Enumeration<java.net.InetAddress> addresses = networkInterface.getInetAddresses();
+
+				while (addresses.hasMoreElements()) {
+					java.net.InetAddress address = addresses.nextElement();
+
+					if (address instanceof java.net.Inet4Address && !address.isLoopbackAddress()) {
+						return address.getHostAddress() + ":" + ModConfig.get().relayPort;
+					}
+				}
 			}
-		).dimensions(330, y, 150, 20).build());
+		} catch (Exception ignored) {
+		}
+
+		return "не найден";
 	}
 
 	private Text hostLabel() {
@@ -98,7 +122,8 @@ public class RelayScreen extends Screen {
 		context.drawTextWithShadow(textRenderer, RelayManager.statusMessage(), 20, 20, RelayManager.hasError() ? 0xFFFF6666 : UiHelper.SODIUM_DIM);
 
 		int color = RelayManager.hasError() ? 0xFFFF6666 : UiHelper.SODIUM_DIM;
-		context.drawTextWithShadow(textRenderer, RelayManager.connectionInfo(), 20, height - 26, color);
+		context.drawTextWithShadow(textRenderer, RelayManager.connectionInfo(), 20, height - 36, color);
+		context.drawTextWithShadow(textRenderer, "Твой IP в локальной сети: " + lanAddress(), 20, height - 24, UiHelper.SODIUM_DIM);
 
 		List<RelayState.PlayerInfo> players = RelayState.sorted();
 		int y = LIST_Y;

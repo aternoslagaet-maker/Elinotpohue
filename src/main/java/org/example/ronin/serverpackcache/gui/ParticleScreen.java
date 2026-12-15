@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.ServerPackCacheState;
 import org.example.ronin.serverpackcache.particles.ParticleItemFilter;
@@ -33,23 +34,23 @@ public class ParticleScreen extends Screen {
 		refreshItems();
 		listHeight = height - LIST_Y - 40;
 
-		addDrawableChild(ButtonWidget.builder(toggleMasterLabel(), button -> {
+		addDrawableChild(new SodiumButton(width / 2 - 200, LIST_Y - 26, 400, 20, toggleMasterLabel(), button -> {
 			if (settings != null) {
 				settings.setFilterEnabled(!settings.isFilterEnabled());
 				settings.save(ServerPackCacheState.currentServerKey());
 				button.setMessage(toggleMasterLabel());
 			}
-		}).dimensions(width / 2 - 200, LIST_Y - 26, 400, 20).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Забыть все предметы"), button -> {
+		addDrawableChild(new SodiumButton(width / 2 - 200, height - 30, 150, 20, Text.literal("Забыть все предметы"), button -> {
 			if (settings != null) {
 				settings.clearItems();
 				settings.save(ServerPackCacheState.currentServerKey());
 				refreshItems();
 			}
-		}).dimensions(width / 2 - 200, height - 30, 150, 20).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> close()).dimensions(width / 2 + 50, height - 30, 100, 20).build());
+		addDrawableChild(new SodiumButton(width / 2 + 50, height - 30, 100, 20, Text.literal("Назад"), button -> close()));
 	}
 
 	private Text toggleMasterLabel() {

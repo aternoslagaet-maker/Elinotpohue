@@ -16,5 +16,6 @@
 	"key.elinotpohue.glowselect": "Подсветка: выбрать предмет (прицел/рука)",
 	"key.elinotpohue.glowclear": "Подсветка: очистить выбранные предметы",
 	"key.elinotpohue.glowall": "Подсветка: подсветить ВСЕ предметы (вкл/выкл)",
-	"key.elinotpohue.relay": "Реле инвентарей (окно)"
+	"key.elinotpohue.relay": "Реле инвентарей (окно)",
+	"key.elinotpohue.markerdrop": "Свои метки: поставить метку здесь"
 }

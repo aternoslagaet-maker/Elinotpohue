@@ -23,14 +23,27 @@ public final class ItemSignatures {
 	private ItemSignatures() {
 	}
 
+	/**
+	 * Fingerprint without custom data: survives servers that stamp unique
+	 * instance UUIDs into CUSTOM_DATA, while still separating custom items
+	 * from vanilla ones via model data, names, lore and enchantments.
+	 */
+	public static String shortFingerprint(ItemStack stack) {
+		return fingerprint(stack, false);
+	}
+
 	public static String fingerprint(ItemStack stack) {
+		return fingerprint(stack, true);
+	}
+
+	private static String fingerprint(ItemStack stack, boolean includeCustomData) {
 		if (stack == null || stack.isEmpty()) {
 			return "";
 		}
 
 		StringBuilder sb = new StringBuilder(Registries.ITEM.getId(stack.getItem()).toString());
 
-		NbtComponent customData = stack.get(DataComponentTypes.CUSTOM_DATA);
+		NbtComponent customData = includeCustomData ? stack.get(DataComponentTypes.CUSTOM_DATA) : null;
 
 		if (customData != null) {
 			sb.append("|cd:").append(customData);

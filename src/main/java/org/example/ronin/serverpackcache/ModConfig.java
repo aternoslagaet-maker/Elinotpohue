@@ -45,6 +45,19 @@ public class ModConfig {
 	public boolean relayAutoHost = false;
 	public String relayAutoConnect = "";
 	public String relayLastAddress = "";
+
+	public java.util.List<String> friends = new java.util.ArrayList<>();
+	public boolean armorPreviewEnabled = true;
+	public java.util.List<MarkerEntry> markers = new java.util.ArrayList<>();
+	public java.util.Map<String, String> keyBinds = new java.util.LinkedHashMap<>();
+
+	public static final class MarkerEntry {
+		public String text = "Метка";
+		public String dimension = "";
+		public double x;
+		public double y;
+		public double z;
+	}
 	public int trajectoryMode = 0;
 
 	public double heldScaleItems = 1.0;

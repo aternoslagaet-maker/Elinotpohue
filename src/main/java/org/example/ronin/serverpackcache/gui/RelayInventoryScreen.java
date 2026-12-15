@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.relay.RelayState;
@@ -34,15 +35,15 @@ public class RelayInventoryScreen extends Screen {
 		gridX = width / 2 - (COLS * SLOT) / 2;
 		gridY = 56;
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Инвентарь"), button -> {
+		addDrawableChild(new SodiumButton(width / 2 - 160, 30, 150, 18, Text.literal("Инвентарь"), button -> {
 			echestTab = false;
 			rebuild();
-		}).dimensions(width / 2 - 160, 30, 150, 18).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Эндер-сундук"), button -> {
+		addDrawableChild(new SodiumButton(width / 2 + 10, 30, 150, 18, Text.literal("Эндер-сундук"), button -> {
 			echestTab = true;
 			rebuild();
-		}).dimensions(width / 2 + 10, 30, 150, 18).build());
+		}));
 	}
 
 	private void rebuild() {

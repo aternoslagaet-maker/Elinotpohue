@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
@@ -82,14 +83,10 @@ public class EditorCanvasScreen extends Screen {
 
 		int columnWidth = Math.max(110, (width - 30) / 4);
 		int bottom = height - 28;
-		addDrawableChild(ButtonWidget.builder(Text.literal("Сохранить и применить"), button -> saveAndApply())
-			.dimensions(15, bottom, columnWidth - 12, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Откатить текстуру"), button -> revert())
-			.dimensions(15 + columnWidth, bottom, columnWidth - 12, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Импорт PNG..."), button -> importPng())
-			.dimensions(15 + 2 * columnWidth, bottom, columnWidth - 12, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Назад"), button -> close())
-			.dimensions(15 + 3 * columnWidth, bottom, columnWidth - 12, 20).build());
+		addDrawableChild(new SodiumButton(15, bottom, columnWidth - 12, 20, Text.literal("Сохранить и применить"), button -> saveAndApply()));
+		addDrawableChild(new SodiumButton(15 + columnWidth, bottom, columnWidth - 12, 20, Text.literal("Откатить текстуру"), button -> revert()));
+		addDrawableChild(new SodiumButton(15 + 2 * columnWidth, bottom, columnWidth - 12, 20, Text.literal("Импорт PNG..."), button -> importPng()));
+		addDrawableChild(new SodiumButton(15 + 3 * columnWidth, bottom, columnWidth - 12, 20, Text.literal("Назад"), button -> close()));
 
 		addDrawableChild(new SliderWidget(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 16,
 			PALETTE_RADIUS * 2, 18, Text.literal("Кисть: " + brushSize), (brushSize - 1) / (double) (MAX_BRUSH - 1)) {
@@ -104,20 +101,20 @@ public class EditorCanvasScreen extends Screen {
 			}
 		});
 
-		addDrawableChild(ButtonWidget.builder(eraserLabel(), button -> {
+		addDrawableChild(new SodiumButton(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 40, PALETTE_RADIUS * 2, 20, eraserLabel(), button -> {
 			eraseMode = !eraseMode;
 			button.setMessage(eraserLabel());
-		}).dimensions(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 40, PALETTE_RADIUS * 2, 20).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(brushShapeLabel(), button -> {
+		addDrawableChild(new SodiumButton(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 64, PALETTE_RADIUS * 2, 20, brushShapeLabel(), button -> {
 			squareBrush = !squareBrush;
 			button.setMessage(brushShapeLabel());
-		}).dimensions(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 64, PALETTE_RADIUS * 2, 20).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(pipetteLabel(), button -> {
+		addDrawableChild(new SodiumButton(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 88, PALETTE_RADIUS * 2, 20, pipetteLabel(), button -> {
 			pipetteMode = !pipetteMode;
 			button.setMessage(pipetteLabel());
-		}).dimensions(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 88, PALETTE_RADIUS * 2, 20).build());
+		}));
 
 		layoutCanvas();
 	}

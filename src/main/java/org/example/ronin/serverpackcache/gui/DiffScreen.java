@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.text.Text;
@@ -91,25 +92,25 @@ public class DiffScreen extends Screen {
 		applyFilter();
 		listHeight = height - LIST_Y - 70;
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Категория: " + CATEGORIES[categoryIndex]), button -> {
+		addDrawableChild(new SodiumButton(LIST_X, LIST_Y - 24, 150, 20, Text.literal("Категория: " + CATEGORIES[categoryIndex]), button -> {
 			categoryIndex = (categoryIndex + 1) % CATEGORIES.length;
 			applyFilter();
 			button.setMessage(Text.literal("Категория: " + CATEGORIES[categoryIndex]));
-		}).dimensions(LIST_X, LIST_Y - 24, 150, 20).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Выделить всё"), button -> {
+		addDrawableChild(new SodiumButton(width - 360, LIST_Y - 24, 110, 20, Text.literal("Выделить всё"), button -> {
 			for (int index : visibleIndices) {
 				selectedPaths.add(allEntries.get(index).path());
 			}
-		}).dimensions(width - 360, LIST_Y - 24, 110, 20).build());
+		}));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Снять всё"), button -> selectedPaths.clear()).dimensions(width - 240, LIST_Y - 24, 100, 20).build());
+		addDrawableChild(new SodiumButton(width - 240, LIST_Y - 24, 100, 20, Text.literal("Снять всё"), button -> selectedPaths.clear()));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Применить выбранное"), button -> applySelection()).dimensions(width / 2 - 260, height - 30, 180, 20).build());
+		addDrawableChild(new SodiumButton(width / 2 - 260, height - 30, 180, 20, Text.literal("Применить выбранное"), button -> applySelection()));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Применить всё"), button -> applyAll()).dimensions(width / 2 - 60, height - 30, 120, 20).build());
+		addDrawableChild(new SodiumButton(width / 2 - 60, height - 30, 120, 20, Text.literal("Применить всё"), button -> applyAll()));
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Отмена"), button -> close()).dimensions(width / 2 + 80, height - 30, 100, 20).build());
+		addDrawableChild(new SodiumButton(width / 2 + 80, height - 30, 100, 20, Text.literal("Отмена"), button -> close()));
 	}
 
 	private void applyFilter() {

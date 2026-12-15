@@ -32,6 +32,12 @@ import org.example.ronin.serverpackcache.particles.ParticleToggle;
 import org.lwjgl.glfw.GLFW;
 
 public class ElinotpohueClient implements ClientModInitializer {
+	private static final java.util.Map<String, KeyBinding> MOD_KEYS = new java.util.LinkedHashMap<>();
+
+	public static java.util.Map<String, KeyBinding> modKeys() {
+		return MOD_KEYS;
+	}
+
 	private static KeyBinding settingsKey;
 	private static KeyBinding particlesKey;
 	private static KeyBinding xpRepairKey;
@@ -42,6 +48,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 	private static KeyBinding glowClearKey;
 	private static KeyBinding glowAllKey;
 	private static KeyBinding relayKey;
+	private static KeyBinding markerDropKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -69,14 +76,20 @@ public class ElinotpohueClient implements ClientModInitializer {
 		glowClearKey = registerKey("key.elinotpohue.glowclear", GLFW.GLFW_KEY_UNKNOWN);
 		glowAllKey = registerKey("key.elinotpohue.glowall", GLFW.GLFW_KEY_UNKNOWN);
 		relayKey = registerKey("key.elinotpohue.relay", GLFW.GLFW_KEY_UNKNOWN);
+		markerDropKey = registerKey("key.elinotpohue.markerdrop", GLFW.GLFW_KEY_UNKNOWN);
+
+		applySavedKeyBinds();
 
 		LegHints.init();
 		LegsCrafts.init();
 		PvpPredictor.init();
 		PvpPredictor.exportTemplate();
 
-		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((context, tickCounter) ->
-			LegsHud.render(context, PvpPredictorHud.render(context)));
+		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((context, tickCounter) -> {
+			LegsHud.render(context, PvpPredictorHud.render(context));
+			org.example.ronin.serverpackcache.Markers.renderHud(context, clientHeight());
+			org.example.ronin.serverpackcache.ArmorPreviewHud.render(context, clientWidth(), clientHeight());
+		});
 
 		markerKeys = new KeyBinding[4];
 		markerKeys[0] = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -150,6 +163,12 @@ public class ElinotpohueClient implements ClientModInitializer {
 					client.setScreen(new RelayScreen(null));
 				}
 			}
+
+			while (markerDropKey.wasPressed()) {
+				if (client.player != null) {
+					org.example.ronin.serverpackcache.Markers.addHere(client, null);
+				}
+			}
 		});
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> {
@@ -204,12 +223,42 @@ public class ElinotpohueClient implements ClientModInitializer {
 	}
 
 	private static KeyBinding registerKey(String name, int defaultKey) {
-		return KeyBindingHelper.registerKeyBinding(new KeyBinding(
+		KeyBinding binding = KeyBindingHelper.registerKeyBinding(new KeyBinding(
 			name,
 			InputUtil.Type.KEYSYM,
 			defaultKey,
 			KeyBinding.Category.MISC
 		));
+		MOD_KEYS.put(name, binding);
+		return binding;
+	}
+
+	private static void applySavedKeyBinds() {
+		ModConfig config = ModConfig.get();
+
+		for (java.util.Map.Entry<String, KeyBinding> entry : MOD_KEYS.entrySet()) {
+			KeyBinding binding = entry.getValue();
+			String saved = config.keyBinds.get(entry.getKey());
+
+			if (saved == null) {
+				continue;
+			}
+
+			try {
+				binding.setBoundKey(InputUtil.fromTranslationKey(saved));
+			} catch (Exception ignored) {
+			}
+		}
+
+		KeyBinding.updateKeysByCode();
+	}
+
+	private static int clientWidth() {
+		return MinecraftClient.getInstance().getWindow().getScaledWidth();
+	}
+
+	private static int clientHeight() {
+		return MinecraftClient.getInstance().getWindow().getScaledHeight();
 	}
 
 	private static void fireCommandBind(MinecraftClient client, int index) {

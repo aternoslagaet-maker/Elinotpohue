@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.ModConfig;
@@ -52,8 +53,7 @@ public class BindsScreen extends Screen {
 			});
 		}
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
-			.dimensions(width / 2 - 40, height - 30, 80, 20).build());
+		addDrawableChild(new SodiumButton(width / 2 - 40, height - 30, 80, 20, Text.literal("Готово"), button -> close()));
 	}
 
 	private TextFieldWidget makeField(String value, int x, int y, int fieldWidth) {

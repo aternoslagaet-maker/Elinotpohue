@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.ModConfig;
 import org.example.ronin.serverpackcache.ServerPackCache;
@@ -36,10 +37,10 @@ public class SettingsScreen extends Screen {
 	protected void init() {
 		for (int i = 0; i < TABS.length; i++) {
 			final int index = i;
-			addDrawableChild(ButtonWidget.builder(Text.literal((tab == i ? "▶ " : "") + TABS[i]), button -> {
+			addDrawableChild(new SodiumButton(TABS_X, LIST_Y + i * 26, TABS_W - 10, 22, Text.literal((tab == i ? "▶ " : "") + TABS[i]), button -> {
 				tab = index;
 				rebuild();
-			}).dimensions(TABS_X, LIST_Y + i * 26, TABS_W - 10, 22).build());
+			}));
 		}
 
 		int contentWidth = width - CONTENT_X - 20;
@@ -52,7 +53,7 @@ public class SettingsScreen extends Screen {
 			y = addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
 			y = addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Предпросмотр обновления"), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Предпросмотр обновления"), button -> {
 				String key = currentServerKey();
 
 				if (key != null && cache.loadDiffManifest(key).isPresent()) {
@@ -61,9 +62,9 @@ public class SettingsScreen extends Screen {
 				} else if (client.player != null) {
 					client.player.sendMessage(Text.literal("Нет сохранённого diff для выбранного сервера."), false);
 				}
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 
-			addDrawableChild(ButtonWidget.builder(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks), button -> {
 				ModConfig.get().blockServerPacks = !ModConfig.get().blockServerPacks;
 				ModConfig.get().save();
 				button.setMessage(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks));
@@ -79,10 +80,10 @@ public class SettingsScreen extends Screen {
 						client.player.sendMessage(Text.literal("Серверные паки запрещены: загрузка и обновление отключены."), false);
 					}
 				}
-			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			}));
 			y += 26;
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Проверить обновление пака"), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Проверить обновление пака"), button -> {
 				String key = currentServerKey();
 
 				if (key != null) {
@@ -92,14 +93,14 @@ public class SettingsScreen extends Screen {
 				} else if (client.player != null) {
 					client.player.sendMessage(Text.literal("Нет выбранного сервера."), false);
 				}
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Редактор текстур..."), button -> {
 				client.setScreen(new EditorListScreen(this, currentServerKey()));
-			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			}));
 			y += 26;
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш выбранного"), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Очистить кэш выбранного"), button -> {
 				String key = currentServerKey();
 
 				if (key != null) {
@@ -112,16 +113,20 @@ public class SettingsScreen extends Screen {
 					servers = cache.listServers();
 					selected = -1;
 				}
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Леги..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Леги..."), button -> {
 				client.setScreen(new LegsScreen(this));
-			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			}));
 			y += 26;
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Реле инвентарей..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Реле инвентарей..."), button -> {
 				client.setScreen(new RelayScreen(this));
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Клавиши мода..."), button -> {
+				client.setScreen(new KeysScreen(this));
+			}));
 			y += 26;
 		} else if (tab == 1) {
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);
@@ -130,21 +135,21 @@ public class SettingsScreen extends Screen {
 			y = addToggle(y, contentWidth, colWidth, "Уведом. ТНТ: ", value -> ModConfig.get().tntPlacementNotify = value, () -> ModConfig.get().tntPlacementNotify);
 			y = addToggle(y, contentWidth, colWidth, "Подсветка выбранных: ", value -> ModConfig.get().droppedGlowEnabled = value, () -> ModConfig.get().droppedGlowEnabled);
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Выбрано предметов: " + ModConfig.get().droppedGlowSignatures.size() + " (очистить)"), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Выбрано предметов: " + ModConfig.get().droppedGlowSignatures.size() + " (очистить)"), button -> {
 				ModConfig.get().droppedGlowSignatures.clear();
 				ModConfig.get().save();
 				button.setMessage(Text.literal("Выбрано предметов: 0 (очистить)"));
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Режим всё: " + (ModConfig.get().droppedGlowAll ? "Вкл" : "Выкл")), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Режим всё: " + (ModConfig.get().droppedGlowAll ? "Вкл" : "Выкл")), button -> {
 				ModConfig.get().droppedGlowAll = !ModConfig.get().droppedGlowAll;
 				ModConfig.get().save();
 				button.setMessage(Text.literal("Режим всё: " + (ModConfig.get().droppedGlowAll ? "Вкл" : "Выкл")));
-			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			}));
 			y += 26;
 
 			int[] itemDistances = {16, 32, 64, 0};
-			addDrawableChild(ButtonWidget.builder(Text.literal("Дистанция предметов: " + (ModConfig.get().droppedGlowDistance <= 0 ? "всегда" : ModConfig.get().droppedGlowDistance + " блоков")), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Дистанция предметов: " + (ModConfig.get().droppedGlowDistance <= 0 ? "всегда" : ModConfig.get().droppedGlowDistance + " блоков")), button -> {
 				int idx = 0;
 
 				for (int i = 0; i < itemDistances.length; i++) {
@@ -158,10 +163,10 @@ public class SettingsScreen extends Screen {
 				ModConfig.get().droppedGlowDistance = next;
 				ModConfig.get().save();
 				button.setMessage(Text.literal("Дистанция предметов: " + (next <= 0 ? "всегда" : next + " блоков")));
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 
 			int[] glowDistances = {32, 48, 64, 128, 0};
-			addDrawableChild(ButtonWidget.builder(Text.literal("Дистанция подсветки: " + (ModConfig.get().enemyGlowDistance <= 0 ? "всегда" : ModConfig.get().enemyGlowDistance + " блоков")), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Дистанция подсветки: " + (ModConfig.get().enemyGlowDistance <= 0 ? "всегда" : ModConfig.get().enemyGlowDistance + " блоков")), button -> {
 				int idx = 0;
 
 				for (int i = 0; i < glowDistances.length; i++) {
@@ -175,18 +180,30 @@ public class SettingsScreen extends Screen {
 				ModConfig.get().enemyGlowDistance = next;
 				ModConfig.get().save();
 				button.setMessage(Text.literal("Дистанция подсветки: " + (next <= 0 ? "всегда" : next + " блоков")));
-			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			}));
 			y += 26;
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Размеры предметов..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Размеры предметов..."), button -> {
 				client.setScreen(new SizeScreen(this));
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Бинды команд и меток..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Бинды команд и меток..."), button -> {
 				client.setScreen(new BindsScreen(this));
-			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			}));
+			y += 26;
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Громкость ТНТ: " + (int) ModConfig.get().tntAlertVolume + "%"), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Друзья..."), button -> {
+				client.setScreen(new FriendsScreen(this));
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Мои метки..."), button -> {
+				client.setScreen(new MarkersScreen(this));
+			}));
+			y += 26;
+
+			y = addToggle(y, contentWidth, colWidth, "Прогноз брони: ", value -> ModConfig.get().armorPreviewEnabled = value, () -> ModConfig.get().armorPreviewEnabled);
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y + 26, colWidth, 20, Text.literal("Громкость ТНТ: " + (int) ModConfig.get().tntAlertVolume + "%"), button -> {
 				float[] steps = {0.0F, 25.0F, 50.0F, 75.0F, 100.0F, 150.0F, 200.0F};
 				int idx = 0;
 
@@ -201,26 +218,25 @@ public class SettingsScreen extends Screen {
 				ModConfig.get().tntAlertVolume = next;
 				ModConfig.get().save();
 				button.setMessage(Text.literal("Громкость ТНТ: " + (int) next + "%"));
-			}).dimensions(CONTENT_X, y + 26, colWidth, 20).build());
+			}));
 			y += 52;
 		} else {
 			y = addToggle(y, contentWidth, colWidth, "Частицы: ", value -> ModConfig.get().particlesOff = !value, () -> !ModConfig.get().particlesOff);
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"), button -> {
 				org.example.ronin.serverpackcache.particles.ParticleToggle.cycleDensity(client);
 				button.setMessage(Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"));
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 			y += 26;
 
-			addDrawableChild(ButtonWidget.builder(Text.literal("Фильтр частиц..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Фильтр частиц..."), button -> {
 				client.setScreen(new ParticleScreen(this));
-			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			}));
 		}
 
 		listHeight = Math.max(60, height - listTopY() - 40);
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
-			.dimensions(width - 88, height - 30, 80, 20).build());
+		addDrawableChild(new SodiumButton(width - 88, height - 30, 80, 20, Text.literal("Готово"), button -> close()));
 	}
 
 	private static final String[] ENEMY_GLOW_NAMES = {"Выкл", "Враги", "Все игроки"};
@@ -243,20 +259,20 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int addToggle(int y, int contentWidth, int colWidth, String prefix, ToggleSet setter, ToggleGet getter) {
-		addDrawableChild(ButtonWidget.builder(toggleLabel(prefix, getter.get()), button -> {
+		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, toggleLabel(prefix, getter.get()), button -> {
 			setter.set(!getter.get());
 			ModConfig.get().save();
 			button.setMessage(toggleLabel(prefix, getter.get()));
-		}).dimensions(CONTENT_X, y, colWidth, 20).build());
+		}));
 		return y + 26;
 	}
 
 	private int addCycler(int y, int contentWidth, int colWidth, String prefix, int count, IntGet getter, IntSet setter, String[] names) {
-		addDrawableChild(ButtonWidget.builder(Text.literal(prefix + names[Math.floorMod(getter.get(), count)]), button -> {
+		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal(prefix + names[Math.floorMod(getter.get(), count)]), button -> {
 			setter.set((getter.get() + 1) % count);
 			ModConfig.get().save();
 			button.setMessage(Text.literal(prefix + names[Math.floorMod(getter.get(), count)]));
-		}).dimensions(CONTENT_X, y, colWidth, 20).build());
+		}));
 		return y + 26;
 	}
 

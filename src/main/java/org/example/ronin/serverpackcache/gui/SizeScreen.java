@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
@@ -21,9 +22,9 @@ public class SizeScreen extends Screen {
 	private final Screen parent;
 
 	private TextFieldWidget itemField;
-	private ButtonWidget heldItemButton;
-	private ButtonWidget droppedItemButton;
-	private ButtonWidget pickButton;
+	private SodiumButton heldItemButton;
+	private SodiumButton droppedItemButton;
+	private SodiumButton pickButton;
 	private String pickedFingerprint;
 	private String pickedLabel;
 
@@ -55,22 +56,17 @@ public class SizeScreen extends Screen {
 			value -> ModConfig.get().droppedScaleItems = value);
 
 		y += 6;
-		pickButton = addDrawableChild(ButtonWidget.builder(pickLabel(), button -> pickItem())
-			.dimensions(20, y, 170, 18).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("Сброс"), button -> clearPick())
-			.dimensions(196, y, 60, 18).build());
+		pickButton = addDrawableChild(new SodiumButton(20, y, 170, 18, pickLabel(), button -> pickItem()));
+		addDrawableChild(new SodiumButton(196, y, 60, 18, Text.literal("Сброс"), button -> clearPick()));
 		y += 22;
 
 		addDrawableChild(itemField = new TextFieldWidget(textRenderer, 20, y, 170, 18, Text.literal("id предмета")));
 		itemField.setMaxLength(128);
-		heldItemButton = addDrawableChild(ButtonWidget.builder(itemLabel(false), button -> cycleItemScale(false))
-			.dimensions(196, y, 118, 18).build());
-		droppedItemButton = addDrawableChild(ButtonWidget.builder(itemLabel(true), button -> cycleItemScale(true))
-			.dimensions(320, y, 118, 18).build());
+		heldItemButton = addDrawableChild(new SodiumButton(196, y, 118, 18, itemLabel(false), button -> cycleItemScale(false)));
+		droppedItemButton = addDrawableChild(new SodiumButton(320, y, 118, 18, itemLabel(true), button -> cycleItemScale(true)));
 		y += 26;
 
-		addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), button -> close())
-			.dimensions(width / 2 - 40, y + 16, 80, 20).build());
+		addDrawableChild(new SodiumButton(width / 2 - 40, y + 16, 80, 20, Text.literal("Готово"), button -> close()));
 	}
 
 	private Text pickLabel() {
@@ -90,7 +86,7 @@ public class SizeScreen extends Screen {
 			return;
 		}
 
-		pickedFingerprint = ItemSignatures.fingerprint(stack);
+		pickedFingerprint = ItemSignatures.shortFingerprint(stack);
 		pickedLabel = ItemSignatures.shortLabel(stack);
 		itemField.setText("");
 		pickButton.setMessage(pickLabel());
@@ -189,17 +185,17 @@ public class SizeScreen extends Screen {
 
 	private int addCycler(int y, String label, Getter getter, Setter setter) {
 		int labelWidth = Math.min(190, width / 2 - 60);
-		addDrawableChild(ButtonWidget.builder(Text.literal(label), button -> {
-		}).dimensions(20, y, labelWidth, 20).build());
+		addDrawableChild(new SodiumButton(20, y, labelWidth, 20, Text.literal(label), button -> {
+		}));
 
-		ButtonWidget valueButton = ButtonWidget.builder(valueLabel(getter.get()), button -> {
+		var valueButton = new SodiumButton(20 + labelWidth + 8, y, 80, 20, valueLabel(getter.get()), button -> {
 			ModConfig config = ModConfig.get();
 			double current = nearestStep(getter.get());
 			double next = STEPS[(java.util.Arrays.binarySearch(STEPS, current) + 1 + STEPS.length) % STEPS.length];
 			setter.set(next);
 			config.save();
 			button.setMessage(valueLabel((float) next));
-		}).dimensions(20 + labelWidth + 8, y, 80, 20).build();
+		});
 
 		addDrawableChild(valueButton);
 		return y + 26;

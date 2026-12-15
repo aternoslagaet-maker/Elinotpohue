@@ -125,7 +125,7 @@ public final class TrajectoryRenderer {
 		double gravity;
 		double drag;
 
-		if (held.isOf(Items.BOW)) {
+		if (held.isOf(Items.BOW) || looksLikeBow(held)) {
 			float charge = 1.0F;
 
 			if (player.isUsingItem() && player.getActiveHand() == Hand.MAIN_HAND) {
@@ -162,6 +162,11 @@ public final class TrajectoryRenderer {
 		}
 
 		return new double[]{speed, gravity, drag};
+	}
+
+	private static boolean looksLikeBow(ItemStack stack) {
+		String id = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+		return !looksLikeCrossbow(stack) && (id.contains("bow") || id.contains("arquer") || id.contains("arche"));
 	}
 
 	private static boolean looksLikeCrossbow(ItemStack stack) {
@@ -237,6 +242,10 @@ public final class TrajectoryRenderer {
 	private static int projectileColor(ClientPlayerEntity self, Entity owner) {
 		if (owner == self) {
 			return COLOR_SELF;
+		}
+
+		if (owner instanceof net.minecraft.entity.player.PlayerEntity player && Friends.isFriend(player)) {
+			return COLOR_TEAM;
 		}
 
 		if (owner instanceof net.minecraft.entity.player.PlayerEntity player && self.isTeammate(player)) {

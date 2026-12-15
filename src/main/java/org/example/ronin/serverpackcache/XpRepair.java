@@ -22,7 +22,7 @@ public final class XpRepair {
 	private static final float MIN_DOWNWARD_PITCH = 10.0F;
 	private static final double WALL_DISTANCE = 1.0;
 
-	private static final int CLICKS_PER_SECOND = 15;
+	private static final int CLICKS_PER_SECOND = 20;
 	private static final int TICKS_PER_SECOND = 20;
 
 	private static final int AVG_BOTTLE_DURABILITY = 14;

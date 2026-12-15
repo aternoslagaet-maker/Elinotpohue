@@ -79,8 +79,13 @@ public final class ItemSizes {
 			return null;
 		}
 
-		String fingerprint = ItemSignatures.fingerprint(stack);
-		Double exact = overrides.get(fingerprint);
+		Double exact = overrides.get(ItemSignatures.fingerprint(stack));
+
+		if (exact != null) {
+			return exact;
+		}
+
+		exact = overrides.get(ItemSignatures.shortFingerprint(stack));
 
 		if (exact != null) {
 			return exact;

@@ -16,5 +16,6 @@
 	"key.elinotpohue.glowselect": "Item glow: select item (crosshair/hand)",
 	"key.elinotpohue.glowclear": "Item glow: clear selected items",
 	"key.elinotpohue.glowall": "Item glow: highlight ALL items (toggle)",
-	"key.elinotpohue.relay": "Inventory relay (open window)"
+	"key.elinotpohue.relay": "Inventory relay (open window)",
+	"key.elinotpohue.markerdrop": "Custom markers: drop a marker here"
 }

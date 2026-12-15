@@ -39,6 +39,10 @@ public final class CombatFeatures {
 			return 0;
 		}
 
+		if (Friends.isFriend(player)) {
+			return 0;
+		}
+
 		if (config.enemyGlowMode == 2) {
 			return config.enemyGlowColor;
 		}
