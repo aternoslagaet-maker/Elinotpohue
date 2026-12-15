@@ -10,6 +10,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.CachedPackManager;
 import org.example.ronin.serverpackcache.LegHints;
+import org.example.ronin.serverpackcache.LegsHud;
 import org.example.ronin.serverpackcache.PvpPredictor;
 import org.example.ronin.serverpackcache.PvpPredictorHud;
 import org.example.ronin.serverpackcache.ElinotpohueLogger;
@@ -58,7 +59,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 		PvpPredictor.exportTemplate();
 
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((context, tickCounter) ->
-			PvpPredictorHud.render(context));
+			LegsHud.render(context, PvpPredictorHud.render(context)));
 
 		markerKeys = new KeyBinding[4];
 		markerKeys[0] = KeyBindingHelper.registerKeyBinding(new KeyBinding(

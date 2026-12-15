@@ -7,11 +7,15 @@ public final class PvpPredictorHud {
 	private PvpPredictorHud() {
 	}
 
-	public static void render(DrawContext context) {
+	public static int render(DrawContext context) {
 		MinecraftClient client = MinecraftClient.getInstance();
 
-		if (client.player == null || !PvpPredictor.isActive()) {
-			return;
+		if (client.player == null) {
+			return 4;
+		}
+
+		if (!PvpPredictor.isActive()) {
+			return 4;
 		}
 
 		String target = PvpPredictor.getTargetPlayer();
@@ -19,5 +23,7 @@ public final class PvpPredictorHud {
 			+ " (" + PvpPredictor.getTicksSinceStart() / 20 + " с)";
 		context.fill(4, 4, 6 + client.textRenderer.getWidth(label), 16, 0x88000000);
 		context.drawTextWithShadow(client.textRenderer, label, 6, 6, 0xFF7FE8FF);
+
+		return 18;
 	}
 }

@@ -33,6 +33,9 @@ public class ModConfig {
 	public int enemyGlowMode = 0;
 	public int enemyGlowColor = 0xFFFF5555;
 	public int enemyGlowDistance = 48;
+	public boolean droppedGlowEnabled = true;
+	public int droppedGlowColor = 0xFF55FFFF;
+	public int droppedGlowDistance = 32;
 	public int trajectoryMode = 0;
 
 	public double heldScaleItems = 1.0;
@@ -48,6 +51,7 @@ public class ModConfig {
 
 	public String[] commandBinds = new String[6];
 	public String[] markerBinds = new String[4];
+	public java.util.List<String> pinnedLegs = new java.util.ArrayList<>();
 	public String pvpStartPattern = "";
 
 	public static ModConfig get() {

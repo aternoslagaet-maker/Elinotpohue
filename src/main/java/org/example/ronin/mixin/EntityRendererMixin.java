@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class EntityRendererMixin {
 	@Inject(method = "updateRenderState", at = @At("TAIL"))
 	private void elinotpohue$enemyGlow(Entity entity, EntityRenderState state, float tickProgress, CallbackInfo ci) {
-		int color = CombatFeatures.enemyGlowColor(entity);
+		int color = CombatFeatures.glowColor(entity);
 
 		if (color != 0) {
 			state.outlineColor = color;

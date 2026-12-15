@@ -3,6 +3,7 @@ package org.example.ronin.serverpackcache;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.vehicle.TntMinecartEntity;
@@ -54,6 +55,32 @@ public final class CombatFeatures {
 		}
 
 		return config.enemyGlowColor;
+	}
+
+	public static int droppedItemGlowColor(Entity entity) {
+		ModConfig config = ModConfig.get();
+
+		if (!config.droppedGlowEnabled || !(entity instanceof ItemEntity)) {
+			return 0;
+		}
+
+		MinecraftClient client = MinecraftClient.getInstance();
+
+		if (client.player == null) {
+			return 0;
+		}
+
+		double maxDistance = Math.max(8, config.droppedGlowDistance);
+
+		if (client.player.squaredDistanceTo(entity) > maxDistance * maxDistance) {
+			return 0;
+		}
+
+		return config.droppedGlowColor;
+	}
+
+	public static int glowColor(Entity entity) {
+		return enemyGlowColor(entity) | droppedItemGlowColor(entity);
 	}
 
 	public static void onEntityAdded(Entity entity) {

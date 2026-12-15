@@ -153,6 +153,7 @@ public final class ServerPackInterceptor {
 			|| (meta.latestSha1 != null && sha.equalsIgnoreCase(meta.latestSha1));
 
 		if (known) {
+			PackUpdater.checkAsync(client, serverKey, true, false);
 			return false;
 		}
 

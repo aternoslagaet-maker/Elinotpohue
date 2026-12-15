@@ -82,9 +82,22 @@ public class SettingsScreen extends Screen {
 			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
 			y += 26;
 
+			addDrawableChild(ButtonWidget.builder(Text.literal("Проверить обновление пака"), button -> {
+				String key = currentServerKey();
+
+				if (key != null) {
+					button.active = false;
+					button.setMessage(Text.literal("Проверяю..."));
+					org.example.ronin.serverpackcache.PackUpdater.checkAsync(client, key, false, true);
+				} else if (client.player != null) {
+					client.player.sendMessage(Text.literal("Нет выбранного сервера."), false);
+				}
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+
 			addDrawableChild(ButtonWidget.builder(Text.literal("Редактор текстур..."), button -> {
 				client.setScreen(new EditorListScreen(this, currentServerKey()));
 			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			y += 26;
 
 			addDrawableChild(ButtonWidget.builder(Text.literal("Очистить кэш выбранного"), button -> {
 				String key = currentServerKey();
@@ -100,11 +113,33 @@ public class SettingsScreen extends Screen {
 					selected = -1;
 				}
 			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Леги..."), button -> {
+				client.setScreen(new LegsScreen(this));
+			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
 		} else if (tab == 1) {
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);
 			y = addCycler(y, contentWidth, colWidth, "Траектории: ", 4, () -> ModConfig.get().trajectoryMode, value -> ModConfig.get().trajectoryMode = value, TRAJECTORY_NAMES);
 			y = addToggle(y, contentWidth, colWidth, "Таймер ТНТ: ", value -> ModConfig.get().tntTimerEnabled = value, () -> ModConfig.get().tntTimerEnabled);
 			y = addToggle(y, contentWidth, colWidth, "Уведом. ТНТ: ", value -> ModConfig.get().tntPlacementNotify = value, () -> ModConfig.get().tntPlacementNotify);
+			y = addToggle(y, contentWidth, colWidth, "Подсветка предметов: ", value -> ModConfig.get().droppedGlowEnabled = value, () -> ModConfig.get().droppedGlowEnabled);
+
+			int[] itemDistances = {16, 32, 64, 0};
+			addDrawableChild(ButtonWidget.builder(Text.literal("Дистанция предметов: " + (ModConfig.get().droppedGlowDistance <= 0 ? "всегда" : ModConfig.get().droppedGlowDistance + " блоков")), button -> {
+				int idx = 0;
+
+				for (int i = 0; i < itemDistances.length; i++) {
+					if (itemDistances[i] == ModConfig.get().droppedGlowDistance) {
+						idx = i;
+						break;
+					}
+				}
+
+				int next = itemDistances[(idx + 1) % itemDistances.length];
+				ModConfig.get().droppedGlowDistance = next;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Дистанция предметов: " + (next <= 0 ? "всегда" : next + " блоков")));
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
 
 			addDrawableChild(ButtonWidget.builder(Text.literal("Размеры предметов..."), button -> {
 				client.setScreen(new SizeScreen(this));
@@ -265,7 +300,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int listTopY() {
-		return tab == 0 ? 196 : 40;
+		return tab == 0 ? 222 : 40;
 	}
 
 	private String trim(String text, int maxWidth) {

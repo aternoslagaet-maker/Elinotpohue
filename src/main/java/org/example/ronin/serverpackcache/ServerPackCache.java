@@ -487,6 +487,7 @@ public class ServerPackCache {
 		public long overlayBytes;
 		public List<String> appliedPaths;
 		public String version;
+		public long lastUpdateCheck;
 
 		public JsonObject toJson() {
 			JsonObject json = new JsonObject();
@@ -500,6 +501,7 @@ public class ServerPackCache {
 			json.addProperty("overlayFileCount", overlayFileCount);
 			json.addProperty("overlayBytes", overlayBytes);
 			json.addProperty("version", version);
+			json.addProperty("lastUpdateCheck", lastUpdateCheck);
 
 			if (appliedPaths != null) {
 				JsonArray paths = new JsonArray();
@@ -526,6 +528,7 @@ public class ServerPackCache {
 			meta.overlayFileCount = json.has("overlayFileCount") ? json.get("overlayFileCount").getAsInt() : 0;
 			meta.overlayBytes = json.has("overlayBytes") ? json.get("overlayBytes").getAsLong() : 0L;
 			meta.version = stringOrNull(json, "version");
+			meta.lastUpdateCheck = json.has("lastUpdateCheck") ? json.get("lastUpdateCheck").getAsLong() : 0L;
 
 			if (json.has("appliedPaths") && json.get("appliedPaths").isJsonArray()) {
 				meta.appliedPaths = new ArrayList<>();

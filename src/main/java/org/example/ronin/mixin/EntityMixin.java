@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class EntityMixin {
 	@Inject(method = "isGlowing", at = @At("HEAD"), cancellable = true)
 	private void elinotpohue$forcedGlow(CallbackInfoReturnable<Boolean> cir) {
-		if (CombatFeatures.enemyGlowColor((Entity) (Object) this) != 0) {
+		if (CombatFeatures.glowColor((Entity) (Object) this) != 0) {
 			cir.setReturnValue(true);
 		}
 	}

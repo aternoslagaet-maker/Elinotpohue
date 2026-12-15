@@ -1,0 +1,210 @@
+package org.example.ronin.serverpackcache;
+
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.resource.server.ServerResourcePackLoader;
+import net.minecraft.client.resource.server.ServerResourcePackManager;
+import net.minecraft.text.Text;
+
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The server may keep the same pack URL and even the same SHA-1 in the
+ * ResourcePackSendS2CPacket while the file behind the URL has changed, so the
+ * regular packet-level check never sees an update. This re-downloads the file
+ * itself, compares SHA-1 against the cached base and force-applies a changed
+ * pack through the vanilla pipeline.
+ */
+public final class PackUpdater {
+	private static final long AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+	private static final Map<String, Long> lastAutoCheck = new ConcurrentHashMap<>();
+
+	private PackUpdater() {
+	}
+
+	public static void checkAsync(MinecraftClient client, String serverKey, boolean quiet, boolean manual) {
+		ServerPackCache.ServerPackMeta meta = new ServerPackCache().readMeta(serverKey).orElse(null);
+
+		if (meta == null || meta.url == null || meta.url.isBlank()) {
+			if (!quiet) {
+				send(client, "Нет кэшированного пака для этого сервера.");
+			}
+
+			return;
+		}
+
+		if (!manual && !ModConfig.get().autoAcceptUpdates) {
+			return;
+		}
+
+		if (!manual) {
+			long last = meta.lastUpdateCheck;
+
+			if (last > 0 && System.currentTimeMillis() - last < AUTO_CHECK_INTERVAL_MS) {
+				return;
+			}
+
+			Long inFlight = lastAutoCheck.putIfAbsent(serverKey, System.currentTimeMillis());
+
+			if (inFlight != null && System.currentTimeMillis() - inFlight < AUTO_CHECK_INTERVAL_MS) {
+				return;
+			}
+		}
+
+		if (!quiet) {
+			send(client, "Проверяю обновление серверного пака...");
+		}
+
+		String url = meta.url;
+		String baseSha1 = meta.baseSha1;
+		String latestSha1 = meta.latestSha1;
+
+		CompletableFuture.runAsync(() -> {
+			Path temp = null;
+
+			try {
+				temp = Files.createTempFile("elinotpohue-pack", ".zip");
+				download(url, temp);
+
+				String sha = HashUtil.sha1Hex(temp);
+				boolean known = sha.equalsIgnoreCase(baseSha1)
+					|| (latestSha1 != null && sha.equalsIgnoreCase(latestSha1));
+
+				if (known) {
+					Files.deleteIfExists(temp);
+					updateCheckTime(serverKey, sha, url, meta.basePackId);
+
+					if (!quiet) {
+						send(client, "Серверный пак актуален (" + sha.substring(0, 8) + ").");
+					}
+
+					return;
+				}
+
+				final Path downloaded = temp;
+				final String finalSha = sha;
+
+				MinecraftClient.getInstance().execute(() -> applyUpdated(client, serverKey, downloaded, finalSha, url));
+			} catch (Exception e) {
+				ElinotpohueLogger.LOGGER.warn("Pack update check failed for {}", serverKey, e);
+
+				if (temp != null) {
+					try {
+						Files.deleteIfExists(temp);
+					} catch (Exception ignored) {
+					}
+				}
+
+				if (!quiet) {
+					send(client, "Не удалось проверить обновление пака: " + e.getMessage());
+				}
+			}
+		});
+	}
+
+	private static void updateCheckTime(String serverKey, String sha, String url, String packId) {
+		try {
+			ServerPackCache cache = new ServerPackCache();
+			ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
+
+			if (meta != null) {
+				meta.lastUpdateCheck = System.currentTimeMillis();
+				meta.latestSha1 = sha;
+				meta.url = url;
+
+				if (meta.basePackId == null && packId != null) {
+					meta.basePackId = packId;
+				}
+
+				cache.writeMeta(serverKey, meta);
+			}
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to update meta check time", e);
+		}
+	}
+
+	/**
+	 * Applies a freshly downloaded pack whose SHA-1 differs from the cached one:
+	 * stores it as a version, promotes it to base, drops the live pack and pushes
+	 * the new file through the vanilla pipeline (which picks our cached copy up
+	 * by SHA-1 without re-downloading).
+	 */
+	private static void applyUpdated(MinecraftClient client, String serverKey, Path file, String sha, String url) {
+		try {
+			ServerPackCache cache = new ServerPackCache();
+			ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
+			String packId = meta != null && meta.basePackId != null ? meta.basePackId : UUID.randomUUID().toString();
+
+			cache.storeVersion(serverKey, sha, url, packId, file);
+
+			if (meta != null) {
+				meta.lastUpdateCheck = System.currentTimeMillis();
+			}
+
+			Files.deleteIfExists(file);
+
+			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+
+			if (loader == null) {
+				send(client, "Пак обновлён в кэше, но применить можно только на сервере.");
+				return;
+			}
+
+			CachedPackManager.removeAllInternal(loader);
+			cache.promoteVersionToBase(serverKey, packId, sha);
+			cache.clearOverlay(serverKey);
+
+			if (meta != null) {
+				cache.writeMeta(serverKey, meta);
+			}
+
+			loader.acceptAll();
+			loader.addResourcePack(UUID.nameUUIDFromBytes(packId.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+				new URL(url), sha.toLowerCase(Locale.ROOT));
+
+			ElinotpohueLogger.LOGGER.info("Force-applied updated server pack for {}: sha={}", serverKey, sha);
+			send(client, "Серверный пак обновлён и применяется (" + sha.substring(0, 8) + ").");
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.error("Failed to apply updated server pack", e);
+			send(client, "Не удалось применить обновление пака: " + e.getMessage());
+		}
+	}
+
+	private static void download(String url, Path target) throws Exception {
+		HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+		connection.setInstanceFollowRedirects(true);
+		connection.setConnectTimeout(15000);
+		connection.setReadTimeout(60000);
+		connection.setRequestProperty("User-Agent", "Minecraft/Elinotpohue");
+
+		int status = connection.getResponseCode();
+
+		if (status < 200 || status >= 300) {
+			throw new java.io.IOException("HTTP " + status + " for " + url);
+		}
+
+		try (InputStream input = connection.getInputStream()) {
+			Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
+		} finally {
+			connection.disconnect();
+		}
+	}
+
+	private static void send(MinecraftClient client, String message) {
+		MinecraftClient mc = client != null ? client : MinecraftClient.getInstance();
+
+		if (mc != null && mc.player != null) {
+			mc.player.sendMessage(Text.literal(message), false);
+		}
+	}
+}
