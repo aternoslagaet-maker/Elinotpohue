@@ -53,7 +53,7 @@ public final class PackUpdater {
 		}
 
 		if (!manual) {
-			boolean packetDriven = packetSha != null;
+			boolean packetDriven = packetId != null;
 			long interval = packetDriven ? PACKET_CHECK_INTERVAL_MS : AUTO_CHECK_INTERVAL_MS;
 			Long inFlight = lastAutoCheck.putIfAbsent(serverKey, System.currentTimeMillis());
 
@@ -86,13 +86,11 @@ public final class PackUpdater {
 				download(url, temp);
 
 				String sha = HashUtil.sha1Hex(temp);
-				boolean known = sha.equalsIgnoreCase(baseSha1)
-					|| (latestSha1 != null && sha.equalsIgnoreCase(latestSha1))
-					|| (packetSha != null && sha.equalsIgnoreCase(packetSha));
+				boolean alreadyCached = sha.equalsIgnoreCase(baseSha1)
+					|| (latestSha1 != null && sha.equalsIgnoreCase(latestSha1));
 
-				if (known) {
+				if (alreadyCached) {
 					boolean stalePacketSha = packetSha != null && !sha.equalsIgnoreCase(packetSha);
-					boolean changed = stalePacketSha || (latestSha1 == null || !latestSha1.equalsIgnoreCase(sha));
 
 					if (stalePacketSha && packetId != null) {
 						Path source = new ServerPackCache().basePath(serverKey);
@@ -106,8 +104,8 @@ public final class PackUpdater {
 						send(client, "Сервер шлёт устаревший SHA пака — применил актуальный из кэша.");
 					} else if (!quiet) {
 						send(client, "Серверный пак актуален (" + sha.substring(0, 8) + ").");
-					} else if (changed) {
-						ElinotpohueLogger.LOGGER.info("Pack check for {}: content sha={} recorded", serverKey, sha);
+					} else {
+						ElinotpohueLogger.LOGGER.info("Pack check for {}: content sha={} is current", serverKey, sha);
 					}
 
 					Files.deleteIfExists(temp);
@@ -120,9 +118,15 @@ public final class PackUpdater {
 				MinecraftClient.getInstance().execute(() -> {
 					applyUpdated(client, serverKey, downloaded, finalSha, url);
 
-					if (packetId != null && packetSha != null) {
-						seedVanillaCache(packetId, packetSha, new ServerPackCache().basePath(serverKey));
-						updateCheckTime(serverKey, finalSha, url, null, packetSha);
+					if (packetId != null) {
+						Path base = new ServerPackCache().basePath(serverKey);
+						seedVanillaCache(packetId, packetSha != null ? packetSha : finalSha, base);
+
+						if (packetSha == null) {
+							updateCheckTime(serverKey, finalSha, url, null, null);
+						} else {
+							updateCheckTime(serverKey, finalSha, url, null, packetSha);
+						}
 					}
 				});
 			} catch (Exception e) {

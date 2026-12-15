@@ -137,15 +137,16 @@ public final class ServerPackInterceptor {
 			return false;
 		}
 
-		String sha = HashUtil.normalizeSha1(packet.hash());
-
-		if (sha == null) {
-			return false;
-		}
-
 		ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElse(null);
 
 		if (meta == null || meta.baseSha1 == null || !Files.isRegularFile(CACHE.basePath(serverKey))) {
+			return false;
+		}
+
+		String sha = HashUtil.normalizeSha1(packet.hash());
+
+		if (sha == null) {
+			PackUpdater.checkAsync(client, serverKey, true, false, packet.id(), null);
 			return false;
 		}
 
@@ -158,9 +159,7 @@ public final class ServerPackInterceptor {
 			return false;
 		}
 
-		if (url.equals(meta.url)) {
-			PackUpdater.checkAsync(client, serverKey, true, false, packet.id(), sha);
-		}
+		PackUpdater.checkAsync(client, serverKey, true, false, packet.id(), sha);
 
 		ElinotpohueLogger.LOGGER.info("New server pack version for {}: sha={} (base={}, latest={})", serverKey, sha, meta.baseSha1, meta.latestSha1);
 
