@@ -38,6 +38,13 @@ public class ModConfig {
 	public int droppedGlowDistance = 32;
 	public boolean droppedGlowAll = false;
 	public java.util.List<String> droppedGlowSignatures = new java.util.ArrayList<>();
+
+	public boolean relayShareInventory = true;
+	public boolean relayShareEnderChest = false;
+	public int relayPort = 25900;
+	public boolean relayAutoHost = false;
+	public String relayAutoConnect = "";
+	public String relayLastAddress = "";
 	public int trajectoryMode = 0;
 
 	public double heldScaleItems = 1.0;

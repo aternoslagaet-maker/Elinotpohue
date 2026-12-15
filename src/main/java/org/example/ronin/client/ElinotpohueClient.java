@@ -1,7 +1,11 @@
 package org.example.ronin.client;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
@@ -21,6 +25,9 @@ import org.example.ronin.serverpackcache.ServerPackCacheState;
 import org.example.ronin.serverpackcache.TrajectoryRenderer;
 import org.example.ronin.serverpackcache.XpRepair;
 import org.example.ronin.serverpackcache.gui.SettingsScreen;
+import org.example.ronin.serverpackcache.gui.RelayScreen;
+import org.example.ronin.serverpackcache.relay.RelayManager;
+import org.example.ronin.serverpackcache.relay.RelayState;
 import org.example.ronin.serverpackcache.particles.ParticleToggle;
 import org.lwjgl.glfw.GLFW;
 
@@ -34,6 +41,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 	private static KeyBinding glowSelectKey;
 	private static KeyBinding glowClearKey;
 	private static KeyBinding glowAllKey;
+	private static KeyBinding relayKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -60,6 +68,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 		glowSelectKey = registerKey("key.elinotpohue.glowselect", GLFW.GLFW_KEY_UNKNOWN);
 		glowClearKey = registerKey("key.elinotpohue.glowclear", GLFW.GLFW_KEY_UNKNOWN);
 		glowAllKey = registerKey("key.elinotpohue.glowall", GLFW.GLFW_KEY_UNKNOWN);
+		relayKey = registerKey("key.elinotpohue.relay", GLFW.GLFW_KEY_UNKNOWN);
 
 		LegHints.init();
 		LegsCrafts.init();
@@ -135,7 +144,61 @@ public class ElinotpohueClient implements ClientModInitializer {
 			while (glowAllKey.wasPressed()) {
 				org.example.ronin.serverpackcache.ItemGlowSelect.toggleAll(client);
 			}
+
+			while (relayKey.wasPressed()) {
+				if (client.currentScreen == null && client.player != null) {
+					client.setScreen(new RelayScreen(null));
+				}
+			}
 		});
+
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> {
+			ModConfig config = ModConfig.get();
+
+			if (config.relayAutoHost) {
+				RelayManager.host(config.relayPort);
+			} else if (!config.relayAutoConnect.isBlank()) {
+				RelayManager.connect(config.relayAutoConnect);
+			}
+		}));
+
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> RelayManager.stop());
+
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
+			ClientCommandManager.literal("erp")
+				.then(ClientCommandManager.literal("gui").executes(context -> {
+					context.getSource().getClient().execute(() ->
+						context.getSource().getClient().setScreen(new RelayScreen(null)));
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("host").executes(context -> {
+					ModConfig config = ModConfig.get();
+					RelayManager.host(config.relayPort);
+					context.getSource().sendFeedback(Text.literal("§7Реле: §f" + RelayManager.statusMessage()));
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("connect")
+					.then(ClientCommandManager.argument("адрес", StringArgumentType.string()).executes(context -> {
+						String address = StringArgumentType.getString(context, "адрес");
+						ModConfig config = ModConfig.get();
+						config.relayLastAddress = address;
+						config.save();
+						RelayManager.connect(address);
+						context.getSource().sendFeedback(Text.literal("§7Реле: §f" + RelayManager.statusMessage()));
+						return 1;
+					})))
+				.then(ClientCommandManager.literal("stop").executes(context -> {
+					RelayManager.stop();
+					context.getSource().sendFeedback(Text.literal("§7Реле остановлено."));
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("players").executes(context -> {
+					context.getSource().sendFeedback(Text.literal(
+						"§7В реле (" + RelayState.sorted().size() + "): §f"
+							+ RelayState.sorted().stream().map(p -> p.name).reduce((a, b) -> a + ", " + b).orElse("—")));
+					return 1;
+				}))
+		));
 
 		ElinotpohueLogger.LOGGER.info("Server pack cache initialized (settings screen on key B)");
 	}

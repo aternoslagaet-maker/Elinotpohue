@@ -117,6 +117,12 @@ public class SettingsScreen extends Screen {
 			addDrawableChild(ButtonWidget.builder(Text.literal("Леги..."), button -> {
 				client.setScreen(new LegsScreen(this));
 			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			y += 26;
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Реле инвентарей..."), button -> {
+				client.setScreen(new RelayScreen(this));
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+			y += 26;
 		} else if (tab == 1) {
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);
 			y = addCycler(y, contentWidth, colWidth, "Траектории: ", 4, () -> ModConfig.get().trajectoryMode, value -> ModConfig.get().trajectoryMode = value, TRAJECTORY_NAMES);

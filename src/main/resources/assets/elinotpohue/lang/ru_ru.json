@@ -15,5 +15,6 @@
 	"key.elinotpohue.pie": "Пирог (F3 + подсветка trial-спавнеров)",
 	"key.elinotpohue.glowselect": "Подсветка: выбрать предмет (прицел/рука)",
 	"key.elinotpohue.glowclear": "Подсветка: очистить выбранные предметы",
-	"key.elinotpohue.glowall": "Подсветка: подсветить ВСЕ предметы (вкл/выкл)"
+	"key.elinotpohue.glowall": "Подсветка: подсветить ВСЕ предметы (вкл/выкл)",
+	"key.elinotpohue.relay": "Реле инвентарей (окно)"
 }

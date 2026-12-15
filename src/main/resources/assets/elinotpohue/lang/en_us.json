@@ -15,5 +15,6 @@
 	"key.elinotpohue.pie": "Pie (F3 + trial spawner highlight)",
 	"key.elinotpohue.glowselect": "Item glow: select item (crosshair/hand)",
 	"key.elinotpohue.glowclear": "Item glow: clear selected items",
-	"key.elinotpohue.glowall": "Item glow: highlight ALL items (toggle)"
+	"key.elinotpohue.glowall": "Item glow: highlight ALL items (toggle)",
+	"key.elinotpohue.relay": "Inventory relay (open window)"
 }

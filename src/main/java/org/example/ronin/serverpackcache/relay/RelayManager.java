@@ -1,0 +1,497 @@
+package org.example.ronin.serverpackcache.relay;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtSizeTracker;
+import net.minecraft.nbt.NbtOps;
+import org.example.ronin.serverpackcache.ModConfig;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Client-to-client relay in the style of PlayerRelay: one player hosts a tiny
+ * TCP server inside their game, friends connect directly to its address, and
+ * status/inventory snapshots travel between clients only. The Minecraft server
+ * is never involved and needs no server-side mod.
+ */
+public final class RelayManager {
+	public enum Mode { OFF, HOSTING, CONNECTED }
+
+	private static final int FRAME_LIMIT = 1024 * 1024;
+
+	private static volatile Mode mode = Mode.OFF;
+	private static volatile String statusMessage = "Реле выключено";
+	private static volatile boolean hasError = false;
+	private static final List<Conn> clients = new CopyOnWriteArrayList<>();
+	private static volatile Conn upstream;
+	private static volatile ServerSocket serverSocket;
+	private static volatile boolean running = false;
+
+	private RelayManager() {
+	}
+
+	public static class Conn {
+		public final Socket socket;
+		private final DataInputStream in;
+		private final DataOutputStream out;
+		public final String label;
+
+		Conn(Socket socket, String label) throws IOException {
+			this.socket = socket;
+			this.in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+			this.out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+			this.label = label;
+		}
+
+		synchronized void send(NbtCompound frame) {
+			if (!socket.isConnected() || socket.isClosed()) {
+				return;
+			}
+
+			try {
+				ByteArrayOutputStream buffer = new ByteArrayOutputStream(2048);
+				NbtIo.writeCompressed(frame, buffer);
+				out.writeInt(buffer.size());
+				out.write(buffer.toByteArray());
+				out.flush();
+			} catch (IOException e) {
+				kill();
+			}
+		}
+
+		NbtCompound read() throws IOException {
+			int length = in.readInt();
+
+			if (length <= 0 || length > FRAME_LIMIT) {
+				throw new IOException("bad frame size " + length);
+			}
+
+			byte[] bytes = new byte[length];
+			in.readFully(bytes);
+			return NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtSizeTracker.ofUnlimitedBytes());
+		}
+
+		void kill() {
+			try {
+				socket.close();
+			} catch (IOException ignored) {
+			}
+		}
+
+		boolean alive() {
+			return socket.isConnected() && !socket.isClosed();
+		}
+	}
+
+	public static Mode mode() {
+		return mode;
+	}
+
+	public static String statusMessage() {
+		return statusMessage;
+	}
+
+	public static boolean hasError() {
+		return hasError;
+	}
+
+	public static synchronized void host(int port) {
+		stopInternal();
+
+		try {
+			ServerSocket server = new ServerSocket(port, 32, InetAddress.getByName("0.0.0.0"));
+			serverSocket = server;
+			running = true;
+			mode = Mode.HOSTING;
+			hasError = false;
+			statusMessage = "Хостим на порту " + port + " — дай друзьям твой IP";
+			startThreads();
+		} catch (IOException e) {
+			running = false;
+			mode = Mode.OFF;
+			hasError = true;
+			statusMessage = "Не удалось хостить порт " + port + ": " + e.getMessage();
+		}
+	}
+
+	public static synchronized void connect(String address) {
+		stopInternal();
+
+		String host = address.trim();
+		int port = ModConfig.get().relayPort;
+		int colon = host.lastIndexOf(':');
+
+		if (colon > 0) {
+			try {
+				port = Integer.parseInt(host.substring(colon + 1).trim());
+				host = host.substring(0, colon).trim();
+			} catch (NumberFormatException ignored) {
+			}
+		}
+
+		final String fHost = host;
+		final int fPort = port;
+
+		Thread opener = new Thread(() -> {
+			try {
+				Socket socket = new Socket();
+				socket.connect(new InetSocketAddress(fHost, fPort), 8000);
+				Conn conn = new Conn(socket, fHost + ":" + fPort);
+
+				synchronized (RelayManager.class) {
+					if (!running) {
+						conn.kill();
+						return;
+					}
+
+					upstream = conn;
+					running = true;
+					mode = Mode.CONNECTED;
+					hasError = false;
+					statusMessage = "Подключён к " + conn.label;
+				}
+
+				conn.send(hello());
+				conn.send(snapshot());
+				startThreads();
+				readLoop(conn);
+			} catch (IOException e) {
+				synchronized (RelayManager.class) {
+					if (running && mode == Mode.CONNECTED) {
+						stopInternal();
+					}
+
+					hasError = true;
+					statusMessage = "Нет связи с " + fHost + ":" + fPort + " (" + e.getMessage() + ")";
+				}
+			}
+		}, "Elinotpohue-RelayConnect");
+
+		opener.setDaemon(true);
+		opener.start();
+
+		statusMessage = "Подключаемся к " + host + ":" + port + "...";
+		hasError = false;
+	}
+
+	public static synchronized void stop() {
+		stopInternal();
+		statusMessage = "Реле выключено";
+		hasError = false;
+	}
+
+	private static void stopInternal() {
+		running = false;
+		mode = Mode.OFF;
+		upstream = null;
+
+		ServerSocket server = serverSocket;
+		serverSocket = null;
+
+		if (server != null) {
+			try {
+				server.close();
+			} catch (IOException ignored) {
+			}
+		}
+
+		for (Conn conn : clients) {
+			conn.kill();
+		}
+
+		clients.clear();
+		Conn up = upstream;
+
+		if (up != null) {
+			up.kill();
+		}
+
+		RelayState.clear();
+	}
+
+	private static void startThreads() {
+		Thread scheduler = new Thread(RelayManager::schedulerLoop, "Elinotpohue-RelayScheduler");
+		scheduler.setDaemon(true);
+		scheduler.start();
+
+		Thread accept = new Thread(RelayManager::acceptLoop, "Elinotpohue-RelayAccept");
+		accept.setDaemon(true);
+		accept.start();
+	}
+
+	private static void acceptLoop() {
+		ServerSocket server = serverSocket;
+
+		while (running && mode == Mode.HOSTING && server != null && !server.isClosed()) {
+			try {
+				Socket socket = server.accept();
+				socket.setTcpNoDelay(true);
+				Conn conn = new Conn(socket, socket.getRemoteSocketAddress().toString());
+				clients.add(conn);
+				conn.send(hello());
+				conn.send(snapshot());
+
+				Thread reader = new Thread(() -> readLoop(conn), "Elinotpohue-RelayRead");
+				reader.setDaemon(true);
+				reader.start();
+			} catch (IOException e) {
+				if (running) {
+					sleep(200);
+				}
+			}
+		}
+	}
+
+	private static void readLoop(Conn conn) {
+		while (running && conn.alive()) {
+			NbtCompound frame;
+
+			try {
+				frame = conn.read();
+			} catch (IOException e) {
+				break;
+			}
+
+			RelayState.apply(parse(frame));
+			spread(conn, frame);
+		}
+
+		clients.remove(conn);
+
+		if (upstream == conn) {
+			upstream = null;
+
+			synchronized (RelayManager.class) {
+				if (running && mode == Mode.CONNECTED) {
+					stopInternal();
+					hasError = true;
+					statusMessage = "Хост отключился";
+				}
+			}
+		}
+	}
+
+	private static void spread(Conn from, NbtCompound frame) {
+		if (frame == null) {
+			return;
+		}
+
+		for (Conn conn : clients) {
+			if (conn != from && conn.alive()) {
+				conn.send(frame);
+			}
+		}
+	}
+
+	private static void schedulerLoop() {
+		while (running) {
+			sleep(1000);
+
+			if (!running) {
+				break;
+			}
+
+			RelayState.prune();
+
+			NbtCompound snap = snapshot();
+
+			if (mode == Mode.HOSTING) {
+				spread(null, snap);
+			} else if (mode == Mode.CONNECTED) {
+				Conn up = upstream;
+
+				if (up != null) {
+					up.send(snap);
+				}
+			}
+		}
+	}
+
+	private static void sleep(long ms) {
+		try {
+			Thread.sleep(ms);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	private static NbtCompound hello() {
+		NbtCompound frame = snapshot();
+		frame.putString("t", "hello");
+		return frame;
+	}
+
+	private static NbtCompound snapshot() {
+		NbtCompound frame = new NbtCompound();
+		MinecraftClient client = MinecraftClient.getInstance();
+
+		frame.putString("t", "status");
+
+		if (client.player == null || client.world == null) {
+			frame.putString("n", "??");
+			return frame;
+		}
+
+		frame.putString("n", client.player.getName().getString());
+		frame.putString("u", client.player.getUuid().toString());
+		frame.putString("dim", client.world.getRegistryKey().getValue().toString());
+		frame.putDouble("x", client.player.getX());
+		frame.putDouble("y", client.player.getY());
+		frame.putDouble("z", client.player.getZ());
+		frame.putFloat("hp", client.player.getHealth());
+		frame.putInt("food", client.player.getHungerManager().getFoodLevel());
+		frame.putInt("xp", client.player.experienceLevel);
+
+		PlayerListEntry entry = client.getNetworkHandler() != null
+			? client.getNetworkHandler().getPlayerListEntry(client.player.getUuid())
+			: null;
+		frame.putString("gm", entry != null ? entry.getGameMode().getId() : "?");
+
+		ModConfig config = ModConfig.get();
+		frame.putBoolean("invOn", config.relayShareInventory);
+		frame.putBoolean("echOn", config.relayShareEnderChest);
+
+		if (config.relayShareInventory) {
+			frame.put("inv", encodeSlots(collectInventory(client.player)));
+		}
+
+		if (config.relayShareEnderChest) {
+			frame.put("ech", encodeSlots(collectEnderChest(client.player)));
+		}
+
+		return frame;
+	}
+
+	private static ItemStack[] collectInventory(net.minecraft.entity.player.PlayerEntity player) {
+		ItemStack[] slots = new ItemStack[41];
+		var inventory = player.getInventory();
+
+		for (int i = 0; i < 36; i++) {
+			slots[i] = inventory.getStack(i);
+		}
+
+		slots[36] = player.getEquippedStack(net.minecraft.entity.EquipmentSlot.HEAD);
+		slots[37] = player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST);
+		slots[38] = player.getEquippedStack(net.minecraft.entity.EquipmentSlot.LEGS);
+		slots[39] = player.getEquippedStack(net.minecraft.entity.EquipmentSlot.FEET);
+		slots[40] = player.getStackInHand(net.minecraft.util.Hand.OFF_HAND);
+		return slots;
+	}
+
+	private static ItemStack[] collectEnderChest(net.minecraft.entity.player.PlayerEntity player) {
+		ItemStack[] slots = new ItemStack[27];
+		var chest = player.getEnderChestInventory();
+
+		for (int i = 0; i < 27; i++) {
+			slots[i] = chest.getStack(i);
+		}
+
+		return slots;
+	}
+
+	private static NbtList encodeSlots(ItemStack[] slots) {
+		NbtList list = new NbtList();
+
+		for (int i = 0; i < slots.length; i++) {
+			ItemStack stack = slots[i];
+
+			if (stack == null || stack.isEmpty()) {
+				continue;
+			}
+
+			try {
+				var result = ItemStack.CODEC.encodeStart(
+					MinecraftClient.getInstance().world.getRegistryManager().getOps(NbtOps.INSTANCE),
+					stack
+				).result();
+
+				if (result.isPresent() && result.get() instanceof NbtCompound encoded) {
+					encoded.putInt("s", i);
+					list.add(encoded);
+				}
+			} catch (Exception ignored) {
+			}
+		}
+
+		return list;
+	}
+
+	private static RelayState.PlayerInfo parse(NbtCompound frame) {
+		RelayState.PlayerInfo info = new RelayState.PlayerInfo();
+
+		if (frame == null) {
+			return info;
+		}
+
+		info.name = frame.getString("n", "");
+		info.uuid = frame.getString("u", "");
+		info.dimension = frame.getString("dim", "");
+		info.x = frame.getDouble("x", 0.0);
+		info.y = frame.getDouble("y", 0.0);
+		info.z = frame.getDouble("z", 0.0);
+		info.health = frame.getFloat("hp", 20.0F);
+		info.food = frame.getInt("food", 20);
+		info.xpLevel = frame.getInt("xp", 0);
+		info.gamemode = frame.getString("gm", "?");
+		info.echestShared = frame.getBoolean("echOn", false);
+
+		fillSlots(info.inv, frame.getListOrEmpty("inv"));
+
+		if (info.echestShared) {
+			fillSlots(info.echest, frame.getListOrEmpty("ech"));
+		} else {
+			info.echest = new ItemStack[27];
+		}
+
+		return info;
+	}
+
+	private static void fillSlots(ItemStack[] slots, NbtList list) {
+		for (int i = 0; i < slots.length; i++) {
+			slots[i] = ItemStack.EMPTY;
+		}
+
+		for (int i = 0; i < list.size(); i++) {
+			if (!(list.get(i) instanceof NbtCompound entry)) {
+				continue;
+			}
+
+			int slot = Math.min(Math.max(entry.getInt("s", 0), 0), slots.length - 1);
+			entry.remove("s");
+
+			try {
+				var result = ItemStack.CODEC.parse(
+					MinecraftClient.getInstance().world.getRegistryManager().getOps(NbtOps.INSTANCE),
+					entry
+				).result();
+				slots[slot] = result.orElse(ItemStack.EMPTY);
+			} catch (Exception ignored) {
+				slots[slot] = ItemStack.EMPTY;
+			}
+		}
+	}
+
+	public static String connectionInfo() {
+		return switch (mode) {
+			case HOSTING -> "Хостим: порт " + ModConfig.get().relayPort + ", подключено: " + clients.size();
+			case CONNECTED -> "Подключён: " + (upstream != null ? upstream.label : "?");
+			case OFF -> "Выключено";
+		};
+	}
+}

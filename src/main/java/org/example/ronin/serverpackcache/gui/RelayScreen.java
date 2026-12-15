@@ -1,0 +1,156 @@
+package org.example.ronin.serverpackcache.gui;
+
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.text.Text;
+import org.example.ronin.serverpackcache.ModConfig;
+import org.example.ronin.serverpackcache.relay.RelayManager;
+import org.example.ronin.serverpackcache.relay.RelayState;
+
+import java.util.List;
+
+public class RelayScreen extends Screen {
+	private static final int LIST_Y = 118;
+	private static final int ROW_HEIGHT = 24;
+
+	private final Screen parent;
+	private TextFieldWidget addressField;
+
+	public RelayScreen(Screen parent) {
+		super(Text.literal("Elinotpohue — Реле инвентарей"));
+		this.parent = parent;
+	}
+
+	@Override
+	protected void init() {
+		int y = 34;
+
+		addDrawableChild(ButtonWidget.builder(hostLabel(), button -> {
+			ModConfig config = ModConfig.get();
+			config.relayAutoConnect = "";
+			config.save();
+			RelayManager.host(config.relayPort);
+			rebuild();
+		}).dimensions(20, y, 150, 20).build());
+
+		y += 24;
+
+		addressField = addDrawableChild(new TextFieldWidget(textRenderer, 20, y, 200, 18, Text.literal("ip:порт")));
+		addressField.setMaxLength(128);
+		addressField.setText(ModConfig.get().relayLastAddress);
+
+		addDrawableChild(ButtonWidget.builder(Text.literal("Подключиться"), button -> {
+			String address = addressField.getText().trim();
+
+			if (!address.isEmpty()) {
+				ModConfig config = ModConfig.get();
+				config.relayLastAddress = address;
+				config.relayAutoConnect = "";
+				config.save();
+				RelayManager.connect(address);
+				rebuild();
+			}
+		}).dimensions(226, y, 100, 20).build());
+
+		y += 24;
+
+		addDrawableChild(ButtonWidget.builder(Text.literal("Отключить"), button -> {
+			RelayManager.stop();
+			rebuild();
+		}).dimensions(20, y, 100, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(
+			Text.literal("Делиться инвентарём: " + UiHelper.onOff(ModConfig.get().relayShareInventory)),
+			button -> {
+				ModConfig config = ModConfig.get();
+				config.relayShareInventory = !config.relayShareInventory;
+				config.save();
+				rebuild();
+			}
+		).dimensions(130, y, 190, 20).build());
+
+		addDrawableChild(ButtonWidget.builder(
+			Text.literal("Эндер-сундук: " + UiHelper.onOff(ModConfig.get().relayShareEnderChest)),
+			button -> {
+				ModConfig config = ModConfig.get();
+				config.relayShareEnderChest = !config.relayShareEnderChest;
+				config.save();
+				rebuild();
+			}
+		).dimensions(330, y, 150, 20).build());
+	}
+
+	private Text hostLabel() {
+		return Text.literal("Хостить (порт " + ModConfig.get().relayPort + ")");
+	}
+
+	private void rebuild() {
+		client.setScreen(new RelayScreen(parent));
+	}
+
+	@Override
+	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+		UiHelper.drawSodiumBackground(context, width, height);
+		super.render(context, mouseX, mouseY, delta);
+		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 10, UiHelper.SODIUM_ACCENT);
+		context.drawTextWithShadow(textRenderer, RelayManager.statusMessage(), 20, 20, RelayManager.hasError() ? 0xFFFF6666 : UiHelper.SODIUM_DIM);
+
+		int color = RelayManager.hasError() ? 0xFFFF6666 : UiHelper.SODIUM_DIM;
+		context.drawTextWithShadow(textRenderer, RelayManager.connectionInfo(), 20, height - 26, color);
+
+		List<RelayState.PlayerInfo> players = RelayState.sorted();
+		int y = LIST_Y;
+
+		for (RelayState.PlayerInfo info : players) {
+			boolean hovered = UiHelper.inRect(mouseX, mouseY, 20, y, width - 40, ROW_HEIGHT - 2);
+			context.fill(20, y, width - 20, y + ROW_HEIGHT - 2, hovered ? UiHelper.SODIUM_ROW_HOVER : UiHelper.SODIUM_ROW);
+			context.drawTextWithShadow(textRenderer, info.name, 28, y + 4, UiHelper.SODIUM_TEXT);
+			int hearts = Math.round(info.health / 2.0F);
+			context.drawTextWithShadow(textRenderer,
+				"❤ " + hearts + "/10  " + info.gamemode + "  " + info.dimension
+					+ "  " + RelayState.coordinates(info),
+				28 + textRenderer.getWidth(info.name) + 12, y + 4, UiHelper.SODIUM_DIM);
+			context.drawTextWithShadow(textRenderer, "Инвентарь ▸", width - 110, y + 4, UiHelper.SODIUM_ACCENT);
+
+			y += ROW_HEIGHT;
+		}
+
+		if (players.isEmpty()) {
+			context.drawTextWithShadow(textRenderer,
+				"Никого нет. Один игрок жмёт «Хостить» и даёт свой IP, остальные вводят его и жмут «Подключиться».",
+				20, LIST_Y + 6, UiHelper.SODIUM_DIM);
+			context.drawTextWithShadow(textRenderer,
+				"Работает без мода на сервере: данные идут напрямую между клиентами. Подключайся только к своим.",
+				20, LIST_Y + 20, UiHelper.SODIUM_DIM);
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+		List<RelayState.PlayerInfo> players = RelayState.sorted();
+		int y = LIST_Y;
+
+		for (RelayState.PlayerInfo info : players) {
+			if (UiHelper.inRect(click.x(), click.y(), 20, y, width - 40, ROW_HEIGHT - 2)) {
+				if (client != null) {
+					client.setScreen(new RelayInventoryScreen(this, info));
+				}
+
+				return true;
+			}
+
+			y += ROW_HEIGHT;
+		}
+
+		return super.mouseClicked(click, doubled);
+	}
+
+	@Override
+	public void close() {
+		if (client != null) {
+			client.setScreen(parent);
+		}
+	}
+}
