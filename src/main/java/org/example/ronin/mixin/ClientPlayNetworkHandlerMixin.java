@@ -40,26 +40,34 @@ public abstract class ClientPlayNetworkHandlerMixin {
 			return;
 		}
 
-		Random random = new Random();
+		ParticleS2CPacket captured = packet;
 
-		if (packet.getCount() == 0) {
-			double vx = packet.getSpeed() * packet.getOffsetX();
-			double vy = packet.getSpeed() * packet.getOffsetY();
-			double vz = packet.getSpeed() * packet.getOffsetZ();
-			client.particleManager.addParticle(
-				packet.getParameters(), packet.getX(), packet.getY(), packet.getZ(), vx, vy, vz
-			);
-			return;
-		}
+		client.execute(() -> {
+			Random random = new Random();
 
-		for (int i = 0; i < packet.getCount(); i++) {
-			double px = packet.getX() + random.nextGaussian() * packet.getOffsetX();
-			double py = packet.getY() + random.nextGaussian() * packet.getOffsetY();
-			double pz = packet.getZ() + random.nextGaussian() * packet.getOffsetZ();
-			double vx = random.nextGaussian() * packet.getSpeed();
-			double vy = random.nextGaussian() * packet.getSpeed();
-			double vz = random.nextGaussian() * packet.getSpeed();
-			client.particleManager.addParticle(packet.getParameters(), px, py, pz, vx, vy, vz);
-		}
+			if (client.particleManager == null) {
+				return;
+			}
+
+			if (captured.getCount() == 0) {
+				double vx = captured.getSpeed() * captured.getOffsetX();
+				double vy = captured.getSpeed() * captured.getOffsetY();
+				double vz = captured.getSpeed() * captured.getOffsetZ();
+				client.particleManager.addParticle(
+					captured.getParameters(), captured.getX(), captured.getY(), captured.getZ(), vx, vy, vz
+				);
+				return;
+			}
+
+			for (int i = 0; i < captured.getCount(); i++) {
+				double px = captured.getX() + random.nextGaussian() * captured.getOffsetX();
+				double py = captured.getY() + random.nextGaussian() * captured.getOffsetY();
+				double pz = captured.getZ() + random.nextGaussian() * captured.getOffsetZ();
+				double vx = random.nextGaussian() * captured.getSpeed();
+				double vy = random.nextGaussian() * captured.getSpeed();
+				double vz = random.nextGaussian() * captured.getSpeed();
+				client.particleManager.addParticle(captured.getParameters(), px, py, pz, vx, vy, vz);
+			}
+		});
 	}
 }

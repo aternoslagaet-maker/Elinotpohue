@@ -150,11 +150,16 @@ public final class ServerPackInterceptor {
 		}
 
 		boolean known = sha.equalsIgnoreCase(meta.baseSha1)
-			|| (meta.latestSha1 != null && sha.equalsIgnoreCase(meta.latestSha1));
+			|| (meta.latestSha1 != null && sha.equalsIgnoreCase(meta.latestSha1))
+			|| (meta.packetSha1 != null && sha.equalsIgnoreCase(meta.packetSha1));
 
 		if (known) {
 			PackUpdater.checkAsync(client, serverKey, true, false);
 			return false;
+		}
+
+		if (url.equals(meta.url)) {
+			PackUpdater.checkAsync(client, serverKey, true, false, packet.id(), sha);
 		}
 
 		ElinotpohueLogger.LOGGER.info("New server pack version for {}: sha={} (base={}, latest={})", serverKey, sha, meta.baseSha1, meta.latestSha1);

@@ -3,7 +3,6 @@ package org.example.ronin.serverpackcache;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.resource.server.ServerResourcePackLoader;
-import net.minecraft.client.resource.server.ServerResourcePackManager;
 import net.minecraft.text.Text;
 
 import java.io.InputStream;
@@ -27,12 +26,18 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PackUpdater {
 	private static final long AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+	private static final long PACKET_CHECK_INTERVAL_MS = 60L * 1000L;
 	private static final Map<String, Long> lastAutoCheck = new ConcurrentHashMap<>();
 
 	private PackUpdater() {
 	}
 
 	public static void checkAsync(MinecraftClient client, String serverKey, boolean quiet, boolean manual) {
+		checkAsync(client, serverKey, quiet, manual, null, null);
+	}
+
+	public static void checkAsync(MinecraftClient client, String serverKey, boolean quiet, boolean manual,
+			UUID packetId, String packetSha) {
 		ServerPackCache.ServerPackMeta meta = new ServerPackCache().readMeta(serverKey).orElse(null);
 
 		if (meta == null || meta.url == null || meta.url.isBlank()) {
@@ -48,16 +53,20 @@ public final class PackUpdater {
 		}
 
 		if (!manual) {
-			long last = meta.lastUpdateCheck;
+			boolean packetDriven = packetSha != null;
+			long interval = packetDriven ? PACKET_CHECK_INTERVAL_MS : AUTO_CHECK_INTERVAL_MS;
+			Long inFlight = lastAutoCheck.putIfAbsent(serverKey, System.currentTimeMillis());
 
-			if (last > 0 && System.currentTimeMillis() - last < AUTO_CHECK_INTERVAL_MS) {
+			if (inFlight != null && System.currentTimeMillis() - inFlight < interval) {
 				return;
 			}
 
-			Long inFlight = lastAutoCheck.putIfAbsent(serverKey, System.currentTimeMillis());
+			if (!packetDriven) {
+				long last = meta.lastUpdateCheck;
 
-			if (inFlight != null && System.currentTimeMillis() - inFlight < AUTO_CHECK_INTERVAL_MS) {
-				return;
+				if (last > 0 && System.currentTimeMillis() - last < AUTO_CHECK_INTERVAL_MS) {
+					return;
+				}
 			}
 		}
 
@@ -78,23 +87,44 @@ public final class PackUpdater {
 
 				String sha = HashUtil.sha1Hex(temp);
 				boolean known = sha.equalsIgnoreCase(baseSha1)
-					|| (latestSha1 != null && sha.equalsIgnoreCase(latestSha1));
+					|| (latestSha1 != null && sha.equalsIgnoreCase(latestSha1))
+					|| (packetSha != null && sha.equalsIgnoreCase(packetSha));
 
 				if (known) {
-					Files.deleteIfExists(temp);
-					updateCheckTime(serverKey, sha, url, meta.basePackId);
+					boolean stalePacketSha = packetSha != null && !sha.equalsIgnoreCase(packetSha);
+					boolean changed = stalePacketSha || (latestSha1 == null || !latestSha1.equalsIgnoreCase(sha));
 
-					if (!quiet) {
-						send(client, "Серверный пак актуален (" + sha.substring(0, 8) + ").");
+					if (stalePacketSha && packetId != null) {
+						Path source = new ServerPackCache().basePath(serverKey);
+						seedVanillaCache(packetId, packetSha, source);
 					}
 
+					updateCheckTime(serverKey, sha, url, meta.basePackId, stalePacketSha ? packetSha : null);
+
+					if (stalePacketSha) {
+						forceReload(client, serverKey, packetId, packetSha, url, sha);
+						send(client, "Сервер шлёт устаревший SHA пака — применил актуальный из кэша.");
+					} else if (!quiet) {
+						send(client, "Серверный пак актуален (" + sha.substring(0, 8) + ").");
+					} else if (changed) {
+						ElinotpohueLogger.LOGGER.info("Pack check for {}: content sha={} recorded", serverKey, sha);
+					}
+
+					Files.deleteIfExists(temp);
 					return;
 				}
 
 				final Path downloaded = temp;
 				final String finalSha = sha;
 
-				MinecraftClient.getInstance().execute(() -> applyUpdated(client, serverKey, downloaded, finalSha, url));
+				MinecraftClient.getInstance().execute(() -> {
+					applyUpdated(client, serverKey, downloaded, finalSha, url);
+
+					if (packetId != null && packetSha != null) {
+						seedVanillaCache(packetId, packetSha, new ServerPackCache().basePath(serverKey));
+						updateCheckTime(serverKey, finalSha, url, null, packetSha);
+					}
+				});
 			} catch (Exception e) {
 				ElinotpohueLogger.LOGGER.warn("Pack update check failed for {}", serverKey, e);
 
@@ -112,7 +142,56 @@ public final class PackUpdater {
 		});
 	}
 
-	private static void updateCheckTime(String serverKey, String sha, String url, String packId) {
+	/**
+	 * Vanilla caches packs at downloads/&lt;packId&gt;/&lt;sha1&gt;; seeding the
+	 * server's stale packet SHA with the actual current content makes both the
+	 * vanilla downloader and our cache-hit path serve the right pack without a
+	 * doomed hash-mismatch download.
+	 */
+	private static void seedVanillaCache(UUID packId, String shaHex, Path source) {
+		if (packId == null || shaHex == null || source == null || !Files.isRegularFile(source)) {
+			return;
+		}
+
+		try {
+			Path target = FabricLoader.getInstance().getGameDir()
+				.resolve("downloads")
+				.resolve(packId.toString())
+				.resolve(shaHex.toLowerCase(Locale.ROOT));
+
+			if (Files.isRegularFile(target)) {
+				return;
+			}
+
+			Files.createDirectories(target.getParent());
+			Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+			ElinotpohueLogger.LOGGER.info("Seeded vanilla pack cache {} with current content", target);
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to seed vanilla pack cache", e);
+		}
+	}
+
+	private static void forceReload(MinecraftClient client, String serverKey, UUID packetId, String packetSha,
+			String url, String contentSha) {
+		MinecraftClient.getInstance().execute(() -> {
+			try {
+				ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+
+				if (loader == null) {
+					return;
+				}
+
+				CachedPackManager.removeAllInternal(loader);
+				loader.acceptAll();
+				loader.addResourcePack(packetId, new URL(url), packetSha.toLowerCase(Locale.ROOT));
+				ElinotpohueLogger.LOGGER.info("Re-applied server pack for {} from seeded cache", serverKey);
+			} catch (Exception e) {
+				ElinotpohueLogger.LOGGER.error("Failed to re-apply server pack", e);
+			}
+		});
+	}
+
+	private static void updateCheckTime(String serverKey, String sha, String url, String packId, String packetSha) {
 		try {
 			ServerPackCache cache = new ServerPackCache();
 			ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
@@ -121,6 +200,10 @@ public final class PackUpdater {
 				meta.lastUpdateCheck = System.currentTimeMillis();
 				meta.latestSha1 = sha;
 				meta.url = url;
+
+				if (packetSha != null) {
+					meta.packetSha1 = packetSha;
+				}
 
 				if (meta.basePackId == null && packId != null) {
 					meta.basePackId = packId;

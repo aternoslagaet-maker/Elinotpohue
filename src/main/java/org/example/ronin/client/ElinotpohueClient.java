@@ -10,6 +10,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.CachedPackManager;
 import org.example.ronin.serverpackcache.LegHints;
+import org.example.ronin.serverpackcache.LegsCrafts;
 import org.example.ronin.serverpackcache.LegsHud;
 import org.example.ronin.serverpackcache.PvpPredictor;
 import org.example.ronin.serverpackcache.PvpPredictorHud;
@@ -61,6 +62,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 		glowAllKey = registerKey("key.elinotpohue.glowall", GLFW.GLFW_KEY_UNKNOWN);
 
 		LegHints.init();
+		LegsCrafts.init();
 		PvpPredictor.init();
 		PvpPredictor.exportTemplate();
 
