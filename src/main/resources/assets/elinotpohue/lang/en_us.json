@@ -12,5 +12,8 @@
 	"key.elinotpohue.marker2": "Marker 2",
 	"key.elinotpohue.marker3": "Marker 3",
 	"key.elinotpohue.marker4": "Marker 4",
-	"key.elinotpohue.pie": "Pie (F3 + trial spawner highlight)"
+	"key.elinotpohue.pie": "Pie (F3 + trial spawner highlight)",
+	"key.elinotpohue.glowselect": "Item glow: select item (crosshair/hand)",
+	"key.elinotpohue.glowclear": "Item glow: clear selected items",
+	"key.elinotpohue.glowall": "Item glow: highlight ALL items (toggle)"
 }

@@ -36,6 +36,8 @@ public class ModConfig {
 	public boolean droppedGlowEnabled = true;
 	public int droppedGlowColor = 0xFF55FFFF;
 	public int droppedGlowDistance = 32;
+	public boolean droppedGlowAll = false;
+	public java.util.List<String> droppedGlowSignatures = new java.util.ArrayList<>();
 	public int trajectoryMode = 0;
 
 	public double heldScaleItems = 1.0;

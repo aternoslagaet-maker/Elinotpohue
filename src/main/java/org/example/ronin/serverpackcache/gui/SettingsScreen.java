@@ -122,7 +122,20 @@ public class SettingsScreen extends Screen {
 			y = addCycler(y, contentWidth, colWidth, "Траектории: ", 4, () -> ModConfig.get().trajectoryMode, value -> ModConfig.get().trajectoryMode = value, TRAJECTORY_NAMES);
 			y = addToggle(y, contentWidth, colWidth, "Таймер ТНТ: ", value -> ModConfig.get().tntTimerEnabled = value, () -> ModConfig.get().tntTimerEnabled);
 			y = addToggle(y, contentWidth, colWidth, "Уведом. ТНТ: ", value -> ModConfig.get().tntPlacementNotify = value, () -> ModConfig.get().tntPlacementNotify);
-			y = addToggle(y, contentWidth, colWidth, "Подсветка предметов: ", value -> ModConfig.get().droppedGlowEnabled = value, () -> ModConfig.get().droppedGlowEnabled);
+			y = addToggle(y, contentWidth, colWidth, "Подсветка выбранных: ", value -> ModConfig.get().droppedGlowEnabled = value, () -> ModConfig.get().droppedGlowEnabled);
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Выбрано предметов: " + ModConfig.get().droppedGlowSignatures.size() + " (очистить)"), button -> {
+				ModConfig.get().droppedGlowSignatures.clear();
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Выбрано предметов: 0 (очистить)"));
+			}).dimensions(CONTENT_X, y, colWidth, 20).build());
+
+			addDrawableChild(ButtonWidget.builder(Text.literal("Режим всё: " + (ModConfig.get().droppedGlowAll ? "Вкл" : "Выкл")), button -> {
+				ModConfig.get().droppedGlowAll = !ModConfig.get().droppedGlowAll;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Режим всё: " + (ModConfig.get().droppedGlowAll ? "Вкл" : "Выкл")));
+			}).dimensions(CONTENT_X + colWidth + 10, y, colWidth, 20).build());
+			y += 26;
 
 			int[] itemDistances = {16, 32, 64, 0};
 			addDrawableChild(ButtonWidget.builder(Text.literal("Дистанция предметов: " + (ModConfig.get().droppedGlowDistance <= 0 ? "всегда" : ModConfig.get().droppedGlowDistance + " блоков")), button -> {

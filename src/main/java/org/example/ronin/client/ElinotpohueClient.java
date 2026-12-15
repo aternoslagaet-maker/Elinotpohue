@@ -30,6 +30,9 @@ public class ElinotpohueClient implements ClientModInitializer {
 	private static KeyBinding[] commandKeys;
 	private static KeyBinding[] markerKeys;
 	private static KeyBinding pieKey;
+	private static KeyBinding glowSelectKey;
+	private static KeyBinding glowClearKey;
+	private static KeyBinding glowAllKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -53,6 +56,9 @@ public class ElinotpohueClient implements ClientModInitializer {
 		}
 
 		pieKey = registerKey("key.elinotpohue.pie", GLFW.GLFW_KEY_RIGHT_BRACKET);
+		glowSelectKey = registerKey("key.elinotpohue.glowselect", GLFW.GLFW_KEY_UNKNOWN);
+		glowClearKey = registerKey("key.elinotpohue.glowclear", GLFW.GLFW_KEY_UNKNOWN);
+		glowAllKey = registerKey("key.elinotpohue.glowall", GLFW.GLFW_KEY_UNKNOWN);
 
 		LegHints.init();
 		PvpPredictor.init();
@@ -114,6 +120,18 @@ public class ElinotpohueClient implements ClientModInitializer {
 				if (client.debugHudEntryList != null) {
 					client.debugHudEntryList.toggleF3Enabled();
 				}
+			}
+
+			while (glowSelectKey.wasPressed()) {
+				org.example.ronin.serverpackcache.ItemGlowSelect.pick(client);
+			}
+
+			while (glowClearKey.wasPressed()) {
+				org.example.ronin.serverpackcache.ItemGlowSelect.clear(client);
+			}
+
+			while (glowAllKey.wasPressed()) {
+				org.example.ronin.serverpackcache.ItemGlowSelect.toggleAll(client);
 			}
 		});
 

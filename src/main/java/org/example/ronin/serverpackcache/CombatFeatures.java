@@ -60,7 +60,7 @@ public final class CombatFeatures {
 	public static int droppedItemGlowColor(Entity entity) {
 		ModConfig config = ModConfig.get();
 
-		if (!config.droppedGlowEnabled || !(entity instanceof ItemEntity)) {
+		if (!(entity instanceof ItemEntity item)) {
 			return 0;
 		}
 
@@ -70,13 +70,28 @@ public final class CombatFeatures {
 			return 0;
 		}
 
+		boolean glowAll = config.droppedGlowAll;
+		boolean glowSelected = config.droppedGlowEnabled
+			&& config.droppedGlowSignatures != null
+			&& !config.droppedGlowSignatures.isEmpty();
+
+		if (!glowAll && !glowSelected) {
+			return 0;
+		}
+
 		double maxDistance = Math.max(8, config.droppedGlowDistance);
 
 		if (client.player.squaredDistanceTo(entity) > maxDistance * maxDistance) {
 			return 0;
 		}
 
-		return config.droppedGlowColor;
+		if (glowAll) {
+			return config.droppedGlowColor;
+		}
+
+		return config.droppedGlowSignatures.contains(ItemSignatures.fingerprint(item.getStack()))
+			? config.droppedGlowColor
+			: 0;
 	}
 
 	public static int glowColor(Entity entity) {

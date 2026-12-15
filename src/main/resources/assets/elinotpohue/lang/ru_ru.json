@@ -12,5 +12,8 @@
 	"key.elinotpohue.marker2": "Метка 2",
 	"key.elinotpohue.marker3": "Метка 3",
 	"key.elinotpohue.marker4": "Метка 4",
-	"key.elinotpohue.pie": "Пирог (F3 + подсветка trial-спавнеров)"
+	"key.elinotpohue.pie": "Пирог (F3 + подсветка trial-спавнеров)",
+	"key.elinotpohue.glowselect": "Подсветка: выбрать предмет (прицел/рука)",
+	"key.elinotpohue.glowclear": "Подсветка: очистить выбранные предметы",
+	"key.elinotpohue.glowall": "Подсветка: подсветить ВСЕ предметы (вкл/выкл)"
 }
