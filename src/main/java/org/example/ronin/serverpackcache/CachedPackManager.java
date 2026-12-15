@@ -257,6 +257,15 @@ public final class CachedPackManager {
 		return FabricLoader.getInstance().getGameDir().resolve("downloads");
 	}
 
+	/** Called when the user re-enables packs in settings mid-session. */
+	public static void resetDeclinedNow() {
+		ServerResourcePackManager manager = currentManager();
+
+		if (manager != null) {
+			ServerPackStates.resetDeclined(manager);
+		}
+	}
+
 	public static ServerResourcePackManager currentManager() {
 		ServerResourcePackLoader loader = MinecraftClient.getInstance().getServerResourcePackProvider();
 		return loader != null ? ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager() : null;

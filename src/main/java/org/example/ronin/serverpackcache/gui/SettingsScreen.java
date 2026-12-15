@@ -69,6 +69,10 @@ public class SettingsScreen extends Screen {
 				ModConfig.get().save();
 				button.setMessage(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks));
 
+				if (!ModConfig.get().blockServerPacks) {
+					org.example.ronin.serverpackcache.CachedPackManager.resetDeclinedNow();
+				}
+
 				if (ModConfig.get().blockServerPacks) {
 					var loader = client.getServerResourcePackProvider();
 

@@ -40,7 +40,8 @@ public abstract class ServerResourcePackManagerMixin {
 		}
 
 		if (ServerPackStates.isDeclined(manager)) {
-			return;
+			ElinotpohueLogger.LOGGER.info("Acceptance status was DECLINED; resetting so packs flow again");
+			ServerPackStates.resetDeclined(manager);
 		}
 
 		ServerPackInterceptor.onIncomingPush(id);
@@ -85,6 +86,7 @@ public abstract class ServerResourcePackManagerMixin {
 	private void elinotpohue$keepPacksAcrossSessions(CallbackInfo ci) {
 		if (!CachedPackManager.isInternalRemove()) {
 			ElinotpohueLogger.LOGGER.info("Keeping live server packs across disconnect (cache)");
+			ServerPackStates.resetDeclined((ServerResourcePackManager) (Object) this);
 			ci.cancel();
 		}
 	}

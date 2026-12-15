@@ -19,6 +19,9 @@ public interface ServerResourcePackManagerAccessor {
 	@Accessor("acceptanceStatus")
 	ServerResourcePackManager.AcceptanceStatus elinotpohue$getAcceptanceStatus();
 
+	@Accessor("acceptanceStatus")
+	void elinotpohue$setAcceptanceStatus(ServerResourcePackManager.AcceptanceStatus status);
+
 	@Invoker("onPackChanged")
 	void elinotpohue$onPackChanged();
 }

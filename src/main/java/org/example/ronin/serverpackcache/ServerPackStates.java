@@ -58,6 +58,18 @@ public final class ServerPackStates {
 		return ((ServerResourcePackManagerAccessor) manager).elinotpohue$getAcceptanceStatus() == ServerResourcePackManager.AcceptanceStatus.DECLINED;
 	}
 
+	/**
+	 * Vanilla resets its acceptance status on disconnect via removeAll(); we
+	 * cancel that to keep packs cached across sessions, so a DECLINED status
+	 * would otherwise stick forever and silently reject every later pack.
+	 * This restores the fresh-session PENDING state.
+	 */
+	public static void resetDeclined(ServerResourcePackManager manager) {
+		if (isDeclined(manager)) {
+			((ServerResourcePackManagerAccessor) manager).elinotpohue$setAcceptanceStatus(ServerResourcePackManager.AcceptanceStatus.PENDING);
+		}
+	}
+
 	public static void firePackChanged(ServerResourcePackManager manager) {
 		((ServerResourcePackManagerAccessor) manager).elinotpohue$onPackChanged();
 	}
