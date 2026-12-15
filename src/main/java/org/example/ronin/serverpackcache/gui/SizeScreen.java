@@ -1,10 +1,16 @@
 package org.example.ronin.serverpackcache.gui;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.hit.HitResult;
+import org.example.ronin.serverpackcache.ItemSignatures;
 import org.example.ronin.serverpackcache.ModConfig;
 
 import java.util.Map;
@@ -13,6 +19,13 @@ public class SizeScreen extends Screen {
 	private static final double[] STEPS = {0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0};
 
 	private final Screen parent;
+
+	private TextFieldWidget itemField;
+	private ButtonWidget heldItemButton;
+	private ButtonWidget droppedItemButton;
+	private ButtonWidget pickButton;
+	private String pickedFingerprint;
+	private String pickedLabel;
 
 	public SizeScreen(Screen parent) {
 		super(Text.literal("Elinotpohue — Размеры предметов"));
@@ -42,6 +55,12 @@ public class SizeScreen extends Screen {
 			value -> ModConfig.get().droppedScaleItems = value);
 
 		y += 6;
+		pickButton = addDrawableChild(ButtonWidget.builder(pickLabel(), button -> pickItem())
+			.dimensions(20, y, 170, 18).build());
+		addDrawableChild(ButtonWidget.builder(Text.literal("Сброс"), button -> clearPick())
+			.dimensions(196, y, 60, 18).build());
+		y += 22;
+
 		addDrawableChild(itemField = new TextFieldWidget(textRenderer, 20, y, 170, 18, Text.literal("id предмета")));
 		itemField.setMaxLength(128);
 		heldItemButton = addDrawableChild(ButtonWidget.builder(itemLabel(false), button -> cycleItemScale(false))
@@ -54,9 +73,42 @@ public class SizeScreen extends Screen {
 			.dimensions(width / 2 - 40, y + 16, 80, 20).build());
 	}
 
-	private TextFieldWidget itemField;
-	private ButtonWidget heldItemButton;
-	private ButtonWidget droppedItemButton;
+	private Text pickLabel() {
+		return Text.literal(pickedLabel != null ? "Выбран: " + pickedLabel : "Взять предмет из руки");
+	}
+
+	private void pickItem() {
+		MinecraftClient mc = MinecraftClient.getInstance();
+
+		if (mc.player == null) {
+			return;
+		}
+
+		ItemStack stack = mc.player.getMainHandStack();
+
+		if (stack == null || stack.isEmpty()) {
+			return;
+		}
+
+		pickedFingerprint = ItemSignatures.fingerprint(stack);
+		pickedLabel = ItemSignatures.shortLabel(stack);
+		itemField.setText("");
+		pickButton.setMessage(pickLabel());
+		heldItemButton.setMessage(itemLabel(false));
+		droppedItemButton.setMessage(itemLabel(true));
+	}
+
+	private void clearPick() {
+		pickedFingerprint = null;
+		pickedLabel = null;
+		pickButton.setMessage(pickLabel());
+		heldItemButton.setMessage(itemLabel(false));
+		droppedItemButton.setMessage(itemLabel(true));
+	}
+
+	private String activeKey() {
+		return pickedFingerprint != null ? pickedFingerprint : normalizedItemId();
+	}
 
 	private String normalizedItemId() {
 		String raw = itemField.getText().trim().toLowerCase(java.util.Locale.ROOT);
@@ -69,32 +121,38 @@ public class SizeScreen extends Screen {
 	}
 
 	private Text itemLabel(boolean dropped) {
-		String id = normalizedItemId();
 		String prefix = dropped ? "На земле: " : "В руке: ";
+		Map<String, Double> scales = dropped ? ModConfig.get().droppedItemScales : ModConfig.get().heldItemScales;
+
+		if (pickedFingerprint != null) {
+			Double value = scales.get(pickedFingerprint);
+			return Text.literal(prefix + pickedLabel + (value != null ? String.format(" x %.2f", value) : " —"));
+		}
+
+		String id = normalizedItemId();
 
 		if (id == null) {
 			return Text.literal(prefix + "—");
 		}
 
-		Map<String, Double> scales = dropped ? ModConfig.get().droppedItemScales : ModConfig.get().heldItemScales;
 		Double value = scales.get(id);
 		return Text.literal(prefix + (value != null ? String.format("x %.2f", value) : "—"));
 	}
 
 	private void cycleItemScale(boolean dropped) {
-		String id = normalizedItemId();
+		String key = activeKey();
 
-		if (id == null) {
+		if (key == null) {
 			itemField.setFocused(true);
 			return;
 		}
 
 		ModConfig config = ModConfig.get();
 		Map<String, Double> scales = dropped ? config.droppedItemScales : config.heldItemScales;
-		Double current = scales.get(id);
+		Double current = scales.get(key);
 
 		if (current == null) {
-			scales.put(id, STEPS[0]);
+			scales.put(key, STEPS[0]);
 		} else {
 			int index = -1;
 
@@ -106,9 +164,9 @@ public class SizeScreen extends Screen {
 			}
 
 			if (index >= 0 && index < STEPS.length - 1) {
-				scales.put(id, STEPS[index + 1]);
+				scales.put(key, STEPS[index + 1]);
 			} else {
-				scales.remove(id);
+				scales.remove(key);
 			}
 		}
 
@@ -167,8 +225,8 @@ public class SizeScreen extends Screen {
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
 		super.render(context, mouseX, mouseY, delta);
 		context.drawCenteredTextWithShadow(textRenderer, "Elinotpohue — Размеры предметов", width / 2, 15, UiHelper.HEADER_COLOR);
-		context.drawTextWithShadow(textRenderer, "Впиши id предмета (например diamond_sword) и жми кнопки: каждое нажатие меняет размер.", 20, 30, UiHelper.DIM_TEXT_COLOR);
-		context.drawTextWithShadow(textRenderer, "— = без отдельного размера (используется групповой). Работает и в руке, и на земле.", 20, 40, UiHelper.DIM_TEXT_COLOR);
+		context.drawTextWithShadow(textRenderer, "Возьми предмет в руку и жми «Взять предмет» — размер запомнится по предмету (учитывая NBT/имя).", 20, 30, UiHelper.DIM_TEXT_COLOR);
+		context.drawTextWithShadow(textRenderer, "Или впиши id (например diamond_sword). — = без отдельного размера (используется групповой).", 20, 40, UiHelper.DIM_TEXT_COLOR);
 	}
 
 	@Override

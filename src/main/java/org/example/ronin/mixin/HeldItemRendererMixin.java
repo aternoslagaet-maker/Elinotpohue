@@ -72,6 +72,11 @@ public class HeldItemRendererMixin {
 		int light,
 		CallbackInfo ci
 	) {
+		if (renderMode.isFirstPerson()) {
+			THIRD_PERSON_SCALE.set(1.0F);
+			return;
+		}
+
 		if (stack.isEmpty()) {
 			THIRD_PERSON_SCALE.set(1.0F);
 			return;

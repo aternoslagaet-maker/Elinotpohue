@@ -79,9 +79,16 @@ public final class ItemSizes {
 			return null;
 		}
 
+		String fingerprint = ItemSignatures.fingerprint(stack);
+		Double exact = overrides.get(fingerprint);
+
+		if (exact != null) {
+			return exact;
+		}
+
 		Identifier id = Registries.ITEM.getId(stack.getItem());
 		String key = id.toString();
-		Double exact = overrides.get(key);
+		exact = overrides.get(key);
 
 		if (exact != null) {
 			return exact;
@@ -89,6 +96,10 @@ public final class ItemSizes {
 
 		for (Map.Entry<String, Double> entry : overrides.entrySet()) {
 			String pattern = entry.getKey().toLowerCase(Locale.ROOT);
+
+			if (pattern.contains("|")) {
+				continue;
+			}
 
 			if (key.contains(pattern)) {
 				return entry.getValue();
