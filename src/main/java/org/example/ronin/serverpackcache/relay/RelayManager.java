@@ -111,23 +111,56 @@ public final class RelayManager {
 		return hasError;
 	}
 
+	private static volatile int activePort;
+
+	public static int activePort() {
+		return activePort;
+	}
+
 	public static synchronized void host(int port) {
 		stopInternal();
 
-		try {
-			ServerSocket server = new ServerSocket(port, 32, InetAddress.getByName("0.0.0.0"));
-			serverSocket = server;
-			running = true;
-			mode = Mode.HOSTING;
-			hasError = false;
-			statusMessage = "Хостим на порту " + port + " — дай друзьям твой IP";
-			startThreads();
-		} catch (IOException e) {
+		ServerSocket server = null;
+		int taken = port;
+		String problem = "";
+
+		for (int attempt = 0; attempt < 10; attempt++) {
+			taken = port + attempt;
+
+			try {
+				ServerSocket candidate = new ServerSocket();
+				candidate.setReuseAddress(true);
+				candidate.bind(new InetSocketAddress(InetAddress.getByName("0.0.0.0"), taken));
+				server = candidate;
+				break;
+			} catch (IOException e) {
+				server = null;
+				problem = e.getMessage() == null ? "занят" : e.getMessage();
+			}
+		}
+
+		if (server == null) {
 			running = false;
 			mode = Mode.OFF;
 			hasError = true;
-			statusMessage = "Не удалось хостить порт " + port + ": " + e.getMessage();
+			statusMessage = "Порты " + port + "–" + (port + 9) + " заняты (" + problem
+				+ "). Закрой другие окна Minecraft/старый хостинг или освободи порт.";
+			return;
 		}
+
+		serverSocket = server;
+		activePort = taken;
+		running = true;
+		mode = Mode.HOSTING;
+		hasError = false;
+
+		if (taken != port) {
+			statusMessage = "Порт " + port + " занят — хостим на " + taken + ". Дай друзьям твой IP:" + taken;
+		} else {
+			statusMessage = "Хостим на порту " + taken + " — дай друзьям твой IP:" + taken;
+		}
+
+		startThreads();
 	}
 
 	public static synchronized void connect(String address) {
@@ -507,7 +540,7 @@ public final class RelayManager {
 
 	public static String connectionInfo() {
 		return switch (mode) {
-			case HOSTING -> "Хостим: порт " + ModConfig.get().relayPort + ", подключено: " + clients.size();
+			case HOSTING -> "Хостим: порт " + activePort + ", подключено: " + clients.size();
 			case CONNECTED -> "Подключён: " + (upstream != null ? upstream.label : "?");
 			case OFF -> "Выключено";
 		};

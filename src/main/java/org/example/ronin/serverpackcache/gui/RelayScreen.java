@@ -96,7 +96,8 @@ public class RelayScreen extends Screen {
 					java.net.InetAddress address = addresses.nextElement();
 
 					if (address instanceof java.net.Inet4Address && !address.isLoopbackAddress()) {
-						return address.getHostAddress() + ":" + ModConfig.get().relayPort;
+						int port = RelayManager.mode() == RelayManager.Mode.HOSTING ? RelayManager.activePort() : ModConfig.get().relayPort;
+						return address.getHostAddress() + ":" + port;
 					}
 				}
 			}
@@ -107,7 +108,8 @@ public class RelayScreen extends Screen {
 	}
 
 	private Text hostLabel() {
-		return Text.literal("Хостить (порт " + ModConfig.get().relayPort + ")");
+		int port = RelayManager.mode() == RelayManager.Mode.HOSTING ? RelayManager.activePort() : ModConfig.get().relayPort;
+		return Text.literal("Хостить (порт " + port + ")");
 	}
 
 	private void rebuild() {
