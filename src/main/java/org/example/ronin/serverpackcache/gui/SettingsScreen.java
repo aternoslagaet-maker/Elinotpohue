@@ -45,13 +45,15 @@ public class SettingsScreen extends Screen {
 
 		int contentWidth = width - CONTENT_X - 20;
 		int colWidth = Math.max(110, (contentWidth - 10) / 2);
-		int y = LIST_Y;
+		int y = tab == 0 ? 112 : LIST_Y;
 
 		if (tab == 0) {
-			y = addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
-			y = addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> ModConfig.get().overlayEnabled = value, () -> ModConfig.get().overlayEnabled);
-			y = addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
-			y = addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);
+			addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
+			addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> ModConfig.get().overlayEnabled = value, () -> ModConfig.get().overlayEnabled);
+			y += 26;
+			addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
+			addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);
+			y += 26;
 
 			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Предпросмотр обновления"), button -> {
 				String key = currentServerKey();
@@ -223,6 +225,11 @@ public class SettingsScreen extends Screen {
 				ModConfig.get().save();
 				button.setMessage(Text.literal("Громкость ТНТ: " + (int) next + "%"));
 			}));
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y + 26, colWidth, 20, Text.literal("Звук ТНТ: " + org.example.ronin.serverpackcache.TntAlert.SOUND_NAMES[Math.floorMod(ModConfig.get().tntAlertSound, org.example.ronin.serverpackcache.TntAlert.SOUND_NAMES.length)]), button -> {
+				ModConfig.get().tntAlertSound = Math.floorMod(ModConfig.get().tntAlertSound + 1, org.example.ronin.serverpackcache.TntAlert.SOUND_NAMES.length);
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Звук ТНТ: " + org.example.ronin.serverpackcache.TntAlert.SOUND_NAMES[Math.floorMod(ModConfig.get().tntAlertSound, org.example.ronin.serverpackcache.TntAlert.SOUND_NAMES.length)]));
+			}));
 			y += 52;
 		} else {
 			y = addToggle(y, contentWidth, colWidth, "Частицы: ", value -> ModConfig.get().particlesOff = !value, () -> !ModConfig.get().particlesOff);
@@ -238,7 +245,7 @@ public class SettingsScreen extends Screen {
 			}));
 		}
 
-		listHeight = Math.max(60, height - listTopY() - 40);
+		listHeight = 64;
 
 		addDrawableChild(new SodiumButton(width - 88, height - 30, 80, 20, Text.literal("Готово"), button -> close()));
 	}
@@ -307,7 +314,7 @@ public class SettingsScreen extends Screen {
 
 		if (tab == 0 && !servers.isEmpty()) {
 			int contentWidth = width - CONTENT_X - 20;
-			int panelHeight = Math.max(listHeight - 0, 60);
+			int panelHeight = listHeight;
 			UiHelper.drawPanel(context, CONTENT_X, listTopY(), contentWidth, panelHeight);
 
 			int visibleRows = panelHeight / ROW_HEIGHT;
@@ -340,7 +347,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int listTopY() {
-		return tab == 0 ? 222 : 40;
+		return 40;
 	}
 
 	private String trim(String text, int maxWidth) {

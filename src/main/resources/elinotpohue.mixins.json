@@ -26,7 +26,8 @@
 		"ClientWorldMixin",
 		"ItemEntityRendererMixin",
 		"HeldItemRendererMixin",
-		"PersistentProjectileAccessor"
+		"PersistentProjectileAccessor",
+		"PlayerArmorLabelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

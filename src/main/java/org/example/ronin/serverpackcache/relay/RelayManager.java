@@ -178,7 +178,7 @@ public final class RelayManager {
 					}
 
 					hasError = true;
-					statusMessage = "Нет связи с " + fHost + ":" + fPort + " (" + e.getMessage() + ")";
+					statusMessage = "Нет связи с " + fHost + ":" + fPort + " — " + connectHint(e);
 				}
 			}
 		}, "Elinotpohue-RelayConnect");
@@ -188,6 +188,24 @@ public final class RelayManager {
 
 		statusMessage = "Подключаемся к " + host + ":" + port + "...";
 		hasError = false;
+	}
+
+	private static String connectHint(IOException e) {
+		String raw = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
+
+		if (raw.contains("refused")) {
+			return "ОТКАЗ — на том конце порт никто не слушает. На хосте должно быть нажато «Хостить», Java разрешена в брандмауэре Windows (входящие), а в Porthole порт проброшен именно на этот ПК.";
+		}
+
+		if (raw.contains("timed out") || raw.contains("timeout")) {
+			return "ТАЙМАУТ — пакеты не доходят. Проверь проброс порта в Porthole (внешний порт = 25900 → этот ПК), брандмауэр, и что IP верный. Если у провайдера серый IP (CGNAT), проброс не поможет — используй ZeroTier/Hamachi.";
+		}
+
+		if (raw.contains("unreachable")) {
+			return "НЕДОСТИЖИМ — сеть не маршрутизируется. Проверь IP и проброс порта.";
+		}
+
+		return "" + e.getMessage();
 	}
 
 	public static synchronized void stop() {

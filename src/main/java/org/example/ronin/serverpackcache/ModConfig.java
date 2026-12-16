@@ -30,6 +30,7 @@ public class ModConfig {
 	public boolean tntTimerEnabled = true;
 	public boolean tntPlacementNotify = true;
 	public float tntAlertVolume = 100.0F;
+	public int tntAlertSound = 1;
 	public int enemyGlowMode = 0;
 	public int enemyGlowColor = 0xFFFF5555;
 	public int enemyGlowDistance = 48;

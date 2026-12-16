@@ -88,7 +88,6 @@ public class ElinotpohueClient implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((context, tickCounter) -> {
 			LegsHud.render(context, PvpPredictorHud.render(context));
 			org.example.ronin.serverpackcache.Markers.renderHud(context, clientHeight());
-			org.example.ronin.serverpackcache.ArmorPreviewHud.render(context, clientWidth(), clientHeight());
 		});
 
 		markerKeys = new KeyBinding[4];
@@ -251,10 +250,6 @@ public class ElinotpohueClient implements ClientModInitializer {
 		}
 
 		KeyBinding.updateKeysByCode();
-	}
-
-	private static int clientWidth() {
-		return MinecraftClient.getInstance().getWindow().getScaledWidth();
 	}
 
 	private static int clientHeight() {

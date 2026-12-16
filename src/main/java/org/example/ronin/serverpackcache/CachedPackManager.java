@@ -264,6 +264,67 @@ public final class CachedPackManager {
 		if (manager != null) {
 			ServerPackStates.resetDeclined(manager);
 		}
+
+		stageCachedPacks(MinecraftClient.getInstance());
+	}
+
+	/**
+	 * Re-pushes the cached pack snapshot into the live manager. boot() skips
+	 * staging while packs are blocked, so this must run again when the user
+	 * turns the packs back on, otherwise the cache stays dead until relog.
+	 */
+	public static void stageCachedPacks(MinecraftClient client) {
+		ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+
+		if (loader == null) {
+			return;
+		}
+
+		Map<UUID, Path> cached = readSnapshotPacks();
+
+		if (cached.isEmpty()) {
+			return;
+		}
+
+		try {
+			setStartup(true);
+
+			for (Map.Entry<UUID, Path> entry : cached.entrySet()) {
+				loader.addResourcePack(entry.getKey(), entry.getValue());
+			}
+
+			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
+			List<ReloadScheduler.PackInfo> packInfos = new ArrayList<>();
+
+			for (Object entryObj : ((ServerResourcePackManagerAccessor) manager).elinotpohue$getPacks()) {
+				PackEntryAccessor entry = (PackEntryAccessor) entryObj;
+
+				if (!entry.elinotpohue$isDiscarded() && entry.elinotpohue$getPath() != null) {
+					packInfos.add(new ReloadScheduler.PackInfo(entry.elinotpohue$getId(), entry.elinotpohue$getPath()));
+				}
+			}
+
+			((ServerResourcePackLoaderInvoker) loader).elinotpohue$invokeReload(new ReloadScheduler.ReloadContext() {
+				@Override
+				public void onSuccess() {
+					ElinotpohueLogger.LOGGER.info("Cached server packs re-staged from settings ({} pack(s))", packInfos.size());
+				}
+
+				@Override
+				public void onFailure(boolean force) {
+					ElinotpohueLogger.LOGGER.warn("Failed to re-stage cached resource packs");
+				}
+
+				@Override
+				public List<ReloadScheduler.PackInfo> getPacks() {
+					return packInfos;
+				}
+			});
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.error("Failed to re-stage cached resource packs", e);
+		} finally {
+			setStartup(false);
+		}
 	}
 
 	public static ServerResourcePackManager currentManager() {
