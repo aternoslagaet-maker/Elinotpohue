@@ -27,7 +27,9 @@
 		"ItemEntityRendererMixin",
 		"HeldItemRendererMixin",
 		"PersistentProjectileAccessor",
-		"PlayerArmorLabelMixin"
+		"PlayerArmorLabelMixin",
+		"ResourcePackManagerMixin",
+		"ResourcePackManagerAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

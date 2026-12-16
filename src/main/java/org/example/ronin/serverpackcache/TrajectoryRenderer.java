@@ -72,7 +72,8 @@ public final class TrajectoryRenderer {
 				continue;
 			}
 
-			if (config.trajectoryMode == 2 && !(owner instanceof net.minecraft.entity.player.PlayerEntity player && self.isTeammate(player))) {
+			if (config.trajectoryMode == 2 && !(owner instanceof net.minecraft.entity.player.PlayerEntity player
+					&& (self.isTeammate(player) || org.example.ronin.serverpackcache.Friends.isFriend(player)))) {
 				continue;
 			}
 
@@ -97,7 +98,8 @@ public final class TrajectoryRenderer {
 				continue;
 			}
 
-			if (config.trajectoryMode == 2 && !isSelf && !self.isTeammate(player)) {
+			if (config.trajectoryMode == 2 && !isSelf
+					&& !(self.isTeammate(player) || org.example.ronin.serverpackcache.Friends.isFriend(player))) {
 				continue;
 			}
 

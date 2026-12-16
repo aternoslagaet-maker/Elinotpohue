@@ -2,7 +2,10 @@ package org.example.ronin.mixin;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
+import org.example.ronin.serverpackcache.CombatFeatures;
 import org.example.ronin.serverpackcache.particles.ParticleItemFilter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,6 +23,22 @@ import java.util.Random;
  */
 @Mixin(ClientPlayNetworkHandler.class)
 public abstract class ClientPlayNetworkHandlerMixin {
+	@Inject(method = "onBlockUpdate", at = @At("HEAD"))
+	private void elinotpohue$notifyOnBlockUpdate(BlockUpdateS2CPacket packet, CallbackInfo ci) {
+		try {
+			CombatFeatures.onBlockUpdate(packet.getPos(), packet.getState());
+		} catch (Exception ignored) {
+		}
+	}
+
+	@Inject(method = "onChunkDeltaUpdate", at = @At("HEAD"))
+	private void elinotpohue$notifyOnChunkDelta(ChunkDeltaUpdateS2CPacket packet, CallbackInfo ci) {
+		try {
+			packet.visitUpdates(CombatFeatures::onBlockUpdate);
+		} catch (Exception ignored) {
+		}
+	}
+
 	@Inject(method = "onParticle", at = @At("HEAD"), cancellable = true)
 	private void elinotpohue$filterParticlePacket(ParticleS2CPacket packet, CallbackInfo ci) {
 		ParticleItemFilter.Decision decision = ParticleItemFilter.decide(packet.getX(), packet.getY(), packet.getZ());

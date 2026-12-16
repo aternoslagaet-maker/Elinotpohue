@@ -266,6 +266,40 @@ public final class CachedPackManager {
 		}
 
 		stageCachedPacks(MinecraftClient.getInstance());
+
+		fetchMissedPackAfterEnable(MinecraftClient.getInstance());
+	}
+
+	/**
+	 * If packs were blocked when this server first sent its pack, nothing was
+	 * cached and there is no snapshot to stage — the pack stays dead until
+	 * relog. The blocked packet's URL was recorded in the server meta, so fetch
+	 * and apply the pack from there instead.
+	 */
+	private static void fetchMissedPackAfterEnable(MinecraftClient client) {
+		try {
+			String serverKey = ServerPackCacheState.currentServerKey();
+
+			if (serverKey == null) {
+				return;
+			}
+
+			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
+
+			if (loader == null) {
+				return;
+			}
+
+			ServerResourcePackManager manager = ((ServerResourcePackLoaderAccessor) loader).elinotpohue$getManager();
+
+			if (!livePacks(manager).isEmpty()) {
+				return;
+			}
+
+			PackUpdater.checkAsync(client, serverKey, false, true);
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to fetch missed server pack after enabling packs", e);
+		}
 	}
 
 	/**

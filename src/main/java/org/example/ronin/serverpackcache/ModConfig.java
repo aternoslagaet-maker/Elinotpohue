@@ -29,6 +29,7 @@ public class ModConfig {
 
 	public boolean tntTimerEnabled = true;
 	public boolean tntPlacementNotify = true;
+	public java.util.List<String> notifyBlocks = new java.util.ArrayList<>();
 	public float tntAlertVolume = 100.0F;
 	public int tntAlertSound = 1;
 	public int enemyGlowMode = 0;
@@ -61,6 +62,7 @@ public class ModConfig {
 	}
 	public int trajectoryMode = 0;
 
+	public boolean serverPackBottom = true;
 	public double heldScaleItems = 1.0;
 	public double heldScaleWeapons = 1.0;
 	public double heldScaleBlocks = 1.0;

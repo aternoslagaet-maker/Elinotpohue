@@ -83,7 +83,19 @@ public final class PackUpdater {
 
 			try {
 				temp = Files.createTempFile("elinotpohue-pack", ".zip");
-				download(url, temp);
+
+				boolean delta = false;
+
+				try {
+					delta = DeltaDownloader.downloadDelta(url, new ServerPackCache().basePath(serverKey), temp);
+				} catch (Exception deltaError) {
+					ElinotpohueLogger.LOGGER.info("Delta download unavailable, falling back to full download: {}",
+						deltaError.toString());
+				}
+
+				if (!delta) {
+					download(url, temp);
+				}
 
 				String sha = HashUtil.sha1Hex(temp);
 				boolean alreadyCached = sha.equalsIgnoreCase(baseSha1)

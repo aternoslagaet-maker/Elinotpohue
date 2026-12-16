@@ -134,6 +134,16 @@ public class SettingsScreen extends Screen {
 				client.setScreen(new KeysScreen(this));
 			}));
 			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")), button -> {
+				ModConfig.get().serverPackBottom = !ModConfig.get().serverPackBottom;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")));
+
+				if (client != null && client.world != null) {
+					client.reloadResources();
+				}
+			}));
 		} else if (tab == 1) {
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);
 			y = addCycler(y, contentWidth, colWidth, "Траектории: ", 4, () -> ModConfig.get().trajectoryMode, value -> ModConfig.get().trajectoryMode = value, TRAJECTORY_NAMES);
@@ -204,6 +214,11 @@ public class SettingsScreen extends Screen {
 
 			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Мои метки..."), button -> {
 				client.setScreen(new MarkersScreen(this));
+			}));
+			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Блоки-уведомления (" + ModConfig.get().notifyBlocks.size() + ")..."), button -> {
+				client.setScreen(new BlockNotifyScreen(this));
 			}));
 			y += 26;
 

@@ -117,6 +117,7 @@ public final class ServerPackInterceptor {
 	 */
 	public static boolean intercept(MinecraftClient client, ServerInfo serverInfo, ClientConnection connection, ResourcePackSendS2CPacket packet) {
 		if (ModConfig.get().blockServerPacks) {
+			recordMetaWhileBlocked(serverInfo, packet);
 			ElinotpohueLogger.LOGGER.info("Server pack {} blocked by setting; manager will decline it", packet.id());
 			return false;
 		}
@@ -302,6 +303,29 @@ public final class ServerPackInterceptor {
 			} catch (Exception e) {
 				ElinotpohueLogger.LOGGER.warn("Failed to cache downloaded server pack", e);
 			}
+		}
+	}
+
+	private static void recordMetaWhileBlocked(ServerInfo serverInfo, ResourcePackSendS2CPacket packet) {
+		try {
+			String serverKey = serverInfo != null ? ServerPackCacheState.keyFor(serverInfo) : ServerPackCacheState.currentServerKey();
+
+			if (serverKey == null || !isHttpUrl(packet.url())) {
+				return;
+			}
+
+			ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElse(null);
+
+			if (meta == null) {
+				meta = new ServerPackCache.ServerPackMeta();
+				meta.url = packet.url();
+				meta.packetSha1 = HashUtil.normalizeSha1(packet.hash());
+				meta.timestamp = System.currentTimeMillis();
+				CACHE.writeMeta(serverKey, meta);
+				ElinotpohueLogger.LOGGER.info("Recorded blocked pack URL for {} so it can be fetched after enabling packs", serverKey);
+			}
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to record blocked pack meta", e);
 		}
 	}
 
