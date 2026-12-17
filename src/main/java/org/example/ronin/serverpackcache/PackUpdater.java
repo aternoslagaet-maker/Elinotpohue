@@ -42,7 +42,7 @@ public final class PackUpdater {
 		ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
 		Path baseFile = cache.basePath(serverKey);
 
-		if (meta != null && Files.isRegularFile(baseFile) && !DeltaDownloader.fullyValid(baseFile)) {
+		if (meta != null && !meta.knownBadContent && Files.isRegularFile(baseFile) && !DeltaDownloader.fullyValid(baseFile)) {
 			ElinotpohueLogger.LOGGER.warn("Cached pack for {} is corrupt; wiping cache and re-downloading", serverKey);
 
 			if (!quiet) {
@@ -124,6 +124,36 @@ public final class PackUpdater {
 				String sha = HashUtil.sha1Hex(temp);
 				boolean alreadyCached = sha.equalsIgnoreCase(baseSha1)
 					|| (latestSha1 != null && sha.equalsIgnoreCase(latestSha1));
+
+				if (!DeltaDownloader.fullyValid(temp)) {
+					ElinotpohueLogger.LOGGER.warn("Freshly downloaded pack for {} is still invalid (broken PNG/zip on the server side)", serverKey);
+
+					try {
+						ServerPackCache markCache = new ServerPackCache();
+						ServerPackCache.ServerPackMeta markMeta = markCache.readMeta(serverKey).orElse(null);
+
+						if (markMeta != null) {
+							markMeta.knownBadContent = true;
+							markCache.writeMeta(serverKey, markMeta);
+						}
+					} catch (Exception ignored) {
+					}
+
+					if (!quiet) {
+						send(client, "Скачанный пак тоже битый (битые PNG на стороне сервера) — применил как есть, перекачка не поможет.");
+					}
+				} else {
+					try {
+						ServerPackCache markCache = new ServerPackCache();
+						ServerPackCache.ServerPackMeta markMeta = markCache.readMeta(serverKey).orElse(null);
+
+						if (markMeta != null && markMeta.knownBadContent) {
+							markMeta.knownBadContent = false;
+							markCache.writeMeta(serverKey, markMeta);
+						}
+					} catch (Exception ignored) {
+					}
+				}
 
 				if (alreadyCached) {
 					boolean stalePacketSha = packetSha != null && !sha.equalsIgnoreCase(packetSha);

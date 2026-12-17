@@ -40,7 +40,7 @@ public class HeldItemRendererMixin {
 			return;
 		}
 
-		float scale = ItemSizes.heldScale(stack);
+		float scale = ItemSizes.heldScale(stack, isMainHandContext(renderMode));
 
 		if (!renderMode.isFirstPerson()) {
 			float context = entity == MinecraftClient.getInstance().player
@@ -73,5 +73,13 @@ public class HeldItemRendererMixin {
 		if (ELINOTPOHUE_SCALE.get() != 1.0F) {
 			matrices.pop();
 		}
+	}
+
+	private static boolean isMainHandContext(net.minecraft.item.ItemDisplayContext renderMode) {
+		boolean right = renderMode == net.minecraft.item.ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+			|| renderMode == net.minecraft.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+		MinecraftClient client = MinecraftClient.getInstance();
+		boolean mainArmRight = client != null && client.options.getMainArm().getValue() == net.minecraft.util.Arm.RIGHT;
+		return right == mainArmRight;
 	}
 }

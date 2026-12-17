@@ -51,6 +51,13 @@ public final class DeltaDownloader {
 				}
 
 				try (InputStream in = zip.getInputStream(entry)) {
+					boolean png = entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png");
+
+					if (png && !readPngSignature(in)) {
+						ElinotpohueLogger.LOGGER.warn("Cached pack entry {} has a broken PNG signature", entry.getName());
+						return false;
+					}
+
 					while (in.read(buffer) >= 0) {
 					}
 				} catch (IOException e) {
@@ -64,6 +71,31 @@ public final class DeltaDownloader {
 			ElinotpohueLogger.LOGGER.warn("Cached pack is not a readable zip", e);
 			return false;
 		}
+	}
+
+	private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+
+	private static boolean readPngSignature(InputStream in) throws IOException {
+		byte[] header = new byte[8];
+		int read = 0;
+
+		while (read < header.length) {
+			int chunk = in.read(header, read, header.length - read);
+
+			if (chunk < 0) {
+				return false;
+			}
+
+			read += chunk;
+		}
+
+		for (int i = 0; i < header.length; i++) {
+			if (header[i] != PNG_SIGNATURE[i]) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	public static boolean downloadDelta(String url, Path baseZip, Path target) throws Exception {

@@ -157,6 +157,12 @@ public final class ServerPackInterceptor {
 			|| (meta.packetSha1 != null && sha.equalsIgnoreCase(meta.packetSha1));
 
 		if (known) {
+			if (ServerPackCacheState.isConfigurationActive()) {
+				applyCachedPackForLogin(serverKey, packet.id(), meta);
+				PackUpdater.checkAsync(client, serverKey, true, false);
+				return true;
+			}
+
 			PackUpdater.checkAsync(client, serverKey, true, false);
 			return false;
 		}

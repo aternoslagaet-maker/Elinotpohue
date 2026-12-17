@@ -49,6 +49,7 @@ public class EditorCanvasScreen extends Screen {
 	private int scale = 8;
 
 	private NativeImageBackedTextureHolder canvasTexture;
+	private NativeImageBackedTexture canvasTextureObject;
 	private NativeImageBackedTextureHolder paletteTexture;
 	private boolean canvasDirty = true;
 
@@ -116,7 +117,32 @@ public class EditorCanvasScreen extends Screen {
 			button.setMessage(pipetteLabel());
 		}));
 
+		bindCanvasTexture();
 		layoutCanvas();
+	}
+
+	private void bindCanvasTexture() {
+		if (canvasTexture != null) {
+			client.getTextureManager().destroyTexture(canvasTexture.id());
+			canvasTexture = null;
+		}
+
+		if (canvasTextureObject != null) {
+			canvasTextureObject.close();
+			canvasTextureObject = null;
+		}
+
+		if (canvasTextureObject != null) {
+			canvasTextureObject.close();
+			canvasTextureObject = null;
+		}
+
+		Identifier id = Identifier.of("elinotpohue", "editor/canvas");
+		canvasTextureObject = new NativeImageBackedTexture(() -> "elinotpohue/editor", canvas);
+		canvasTextureObject.upload();
+		client.getTextureManager().registerTexture(id, canvasTextureObject);
+		canvasTexture = new NativeImageBackedTextureHolder(id);
+		canvasDirty = false;
 	}
 
 	private Text eraserLabel() {
@@ -226,7 +252,7 @@ public class EditorCanvasScreen extends Screen {
 			ServerPackInterceptor.applyEditorOverlay(client, serverKey);
 			byte[] bytes = cache.readMergedEntry(serverKey, texturePath).orElse(null);
 			canvas = bytes != null ? NativeImage.read(new ByteArrayInputStream(bytes)) : new NativeImage(16, 16, true);
-			canvasDirty = true;
+			bindCanvasTexture();
 			layoutCanvas();
 			statusMessage = "Текстура откатилась к базовой версии";
 		} catch (Exception e) {
@@ -250,7 +276,7 @@ public class EditorCanvasScreen extends Screen {
 					try {
 						NativeImage image = NativeImage.read(new ByteArrayInputStream(bytes));
 						canvas = image;
-						canvasDirty = true;
+						bindCanvasTexture();
 						layoutCanvas();
 						statusMessage = "Импортировано " + image.getWidth() + "x" + image.getHeight();
 					} catch (Exception e) {
@@ -437,33 +463,12 @@ public class EditorCanvasScreen extends Screen {
 			return canvasTexture;
 		}
 
-		if (canvasTexture != null) {
-			client.getTextureManager().destroyTexture(canvasTexture.id());
+		if (canvasTextureObject != null) {
+			canvasTextureObject.upload();
 		}
 
-		Identifier id = Identifier.of("elinotpohue", "editor/canvas");
-		NativeImage copy = copyCanvas();
-		NativeImageBackedTexture texture = new NativeImageBackedTexture(() -> "elinotpohue/editor", copy);
-		texture.upload();
-		client.getTextureManager().registerTexture(id, texture);
-		canvasTexture = new NativeImageBackedTextureHolder(id);
 		canvasDirty = false;
 		return canvasTexture;
-	}
-
-	private NativeImage copyCanvas() {
-		try {
-			java.nio.file.Path temp = java.nio.file.Files.createTempFile("elinotpohue-canvas-", ".png");
-
-			try {
-				canvas.writeTo(temp);
-				return NativeImage.read(new ByteArrayInputStream(java.nio.file.Files.readAllBytes(temp)));
-			} finally {
-				java.nio.file.Files.deleteIfExists(temp);
-			}
-		} catch (Exception e) {
-			return new NativeImage(16, 16, true);
-		}
 	}
 
 	private boolean overCanvas(double mouseX, double mouseY) {
@@ -631,13 +636,14 @@ public class EditorCanvasScreen extends Screen {
 			canvasTexture = null;
 		}
 
+		if (canvasTextureObject != null) {
+			canvasTextureObject.close();
+			canvasTextureObject = null;
+		}
+
 		if (paletteTexture != null) {
 			client.getTextureManager().destroyTexture(paletteTexture.id());
 			paletteTexture = null;
-		}
-
-		if (canvas != null) {
-			canvas.close();
 		}
 
 		client.setScreen(parent);

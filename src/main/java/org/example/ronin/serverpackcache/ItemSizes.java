@@ -52,13 +52,13 @@ public final class ItemSizes {
 		return config.droppedScaleItems;
 	}
 
-	public static float heldScale(ItemStack stack) {
+	public static float heldScale(ItemStack stack, boolean mainHand) {
 		if (stack.isEmpty() || org.example.ronin.serverpackcache.Stealth.active()) {
 			return 1.0F;
 		}
 
 		ModConfig config = ModConfig.get();
-		Double individual = lookup(stack, config.heldItemScales);
+		Double individual = lookup(stack, config.heldItemScales, mainHand);
 
 		if (individual != null) {
 			return individual.floatValue();
@@ -80,17 +80,39 @@ public final class ItemSizes {
 	}
 
 	private static Double lookup(ItemStack stack, Map<String, Double> overrides) {
+		return lookup(stack, overrides, true);
+	}
+
+	/**
+	 * Keys prefixed with "R|" apply only to the main hand, "L|" only to the
+	 * off-hand; plain keys apply to both. Hand-specific entries win first.
+	 */
+	private static Double lookup(ItemStack stack, Map<String, Double> overrides, boolean mainHand) {
 		if (overrides == null || overrides.isEmpty()) {
 			return null;
 		}
 
-		Double exact = overrides.get(ItemSignatures.fingerprint(stack));
+		String full = ItemSignatures.fingerprint(stack);
+		String shortKey = ItemSignatures.shortFingerprint(stack);
+		String handPrefix = mainHand ? "R|" : "L|";
+
+		Double handSpecific = overrides.get(handPrefix + full);
+
+		if (handSpecific == null) {
+			handSpecific = overrides.get(handPrefix + shortKey);
+		}
+
+		if (handSpecific != null) {
+			return handSpecific;
+		}
+
+		Double exact = overrides.get(full);
 
 		if (exact != null) {
 			return exact;
 		}
 
-		exact = overrides.get(ItemSignatures.shortFingerprint(stack));
+		exact = overrides.get(shortKey);
 
 		if (exact != null) {
 			return exact;

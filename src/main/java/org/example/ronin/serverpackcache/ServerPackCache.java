@@ -489,6 +489,7 @@ public class ServerPackCache {
 		public String version;
 		public long lastUpdateCheck;
 		public String packetSha1;
+		public boolean knownBadContent;
 
 		public JsonObject toJson() {
 			JsonObject json = new JsonObject();
@@ -504,6 +505,7 @@ public class ServerPackCache {
 			json.addProperty("version", version);
 			json.addProperty("lastUpdateCheck", lastUpdateCheck);
 			json.addProperty("packetSha1", packetSha1);
+			json.addProperty("knownBadContent", knownBadContent);
 
 			if (appliedPaths != null) {
 				JsonArray paths = new JsonArray();
@@ -532,6 +534,7 @@ public class ServerPackCache {
 			meta.version = stringOrNull(json, "version");
 			meta.lastUpdateCheck = json.has("lastUpdateCheck") ? json.get("lastUpdateCheck").getAsLong() : 0L;
 			meta.packetSha1 = stringOrNull(json, "packetSha1");
+			meta.knownBadContent = json.has("knownBadContent") && json.get("knownBadContent").getAsBoolean();
 
 			if (json.has("appliedPaths") && json.get("appliedPaths").isJsonArray()) {
 				meta.appliedPaths = new ArrayList<>();

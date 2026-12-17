@@ -56,8 +56,9 @@ public class SizeScreen extends Screen {
 			value -> ModConfig.get().droppedScaleItems = value);
 
 		y += 6;
-		pickButton = addDrawableChild(new SodiumButton(20, y, 170, 18, pickLabel(), button -> pickItem()));
-		addDrawableChild(new SodiumButton(196, y, 60, 18, Text.literal("Сброс"), button -> clearPick()));
+		pickButton = addDrawableChild(new SodiumButton(20, y, 150, 18, pickLabel(), button -> pickItem(false)));
+		addDrawableChild(new SodiumButton(174, y, 150, 18, Text.literal(pickedLabel != null ? pickedLabel : "Взять из ЛЕВОЙ руки"), button -> pickItem(true)));
+		addDrawableChild(new SodiumButton(328, y, 60, 18, Text.literal("Сброс"), button -> clearPick()));
 		y += 22;
 
 		addDrawableChild(itemField = new TextFieldWidget(textRenderer, 20, y, 170, 18, Text.literal("id предмета")));
@@ -70,24 +71,24 @@ public class SizeScreen extends Screen {
 	}
 
 	private Text pickLabel() {
-		return Text.literal(pickedLabel != null ? "Выбран: " + pickedLabel : "Взять предмет из руки");
+		return Text.literal(pickedLabel != null ? "Выбран: " + pickedLabel : "Взять из ПРАВОЙ руки");
 	}
 
-	private void pickItem() {
+	private void pickItem(boolean offHand) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 
 		if (mc.player == null) {
 			return;
 		}
 
-		ItemStack stack = mc.player.getMainHandStack();
+		ItemStack stack = offHand ? mc.player.getStackInHand(net.minecraft.util.Hand.OFF_HAND) : mc.player.getMainHandStack();
 
 		if (stack == null || stack.isEmpty()) {
 			return;
 		}
 
-		pickedFingerprint = ItemSignatures.shortFingerprint(stack);
-		pickedLabel = ItemSignatures.shortLabel(stack);
+		pickedFingerprint = (offHand ? "L|" : "R|") + ItemSignatures.shortFingerprint(stack);
+		pickedLabel = (offHand ? "левая: " : "правая: ") + ItemSignatures.shortLabel(stack);
 		itemField.setText("");
 		pickButton.setMessage(pickLabel());
 		heldItemButton.setMessage(itemLabel(false));

@@ -61,6 +61,21 @@ public class SettingsScreen extends Screen {
 			addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
 			addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> {
 			ModConfig.get().overlayEnabled = value;
+			String key = currentServerKey();
+
+			if (value && key != null && cache.findOverlay(key).isEmpty() && cache.loadDiffManifest(key).isPresent()) {
+				try {
+					java.util.Set<String> selected = new java.util.HashSet<>();
+
+					for (ServerPackCache.DiffEntry entry : cache.loadDiffManifest(key).get().entries()) {
+						selected.add(entry.path());
+					}
+
+					cache.rebuildOverlay(key, selected);
+				} catch (Exception e) {
+					org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild delta overlay for {}", key, e);
+				}
+			}
 
 			var manager = org.example.ronin.serverpackcache.CachedPackManager.currentManager();
 
