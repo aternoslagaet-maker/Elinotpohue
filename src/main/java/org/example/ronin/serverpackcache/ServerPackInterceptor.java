@@ -141,6 +141,7 @@ public final class ServerPackInterceptor {
 		ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElse(null);
 
 		if (meta == null || meta.baseSha1 == null || !Files.isRegularFile(CACHE.basePath(serverKey))) {
+			recordBootstrapMeta(serverKey, url, HashUtil.normalizeSha1(packet.hash()));
 			return false;
 		}
 
@@ -369,8 +370,42 @@ public final class ServerPackInterceptor {
 		}
 	}
 
-	private static void recordMetaWhileBlocked(ServerInfo serverInfo, ResourcePackSendS2CPacket packet) {
+	/**
+	 * With an empty cache there is no meta yet, so "check update" and "apply
+	 * pack" would have no URL to work with. Remember the URL/SHA the server just
+	 * pushed so those actions can download the pack even before vanilla ever
+	 * finishes a download we could learn from.
+	 */
+	private static void recordBootstrapMeta(String serverKey, String url, String sha) {
 		try {
+			ServerPackCache.ServerPackMeta meta = CACHE.readMeta(serverKey).orElseGet(() -> {
+				ServerPackCache.ServerPackMeta fresh = new ServerPackCache.ServerPackMeta();
+				fresh.timestamp = System.currentTimeMillis();
+				return fresh;
+			});
+
+			boolean changed = false;
+
+			if (meta.url == null || !meta.url.equals(url)) {
+				meta.url = url;
+				changed = true;
+			}
+
+			if (sha != null && !sha.equalsIgnoreCase(meta.packetSha1)) {
+				meta.packetSha1 = sha;
+				changed = true;
+			}
+
+			if (changed) {
+				CACHE.writeMeta(serverKey, meta);
+				ElinotpohueLogger.LOGGER.info("Recorded pack URL for {} (cache was empty) so check/apply can fetch it", serverKey);
+			}
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to record bootstrap pack meta", e);
+		}
+	}
+
+	private static void recordMetaWhileBlocked(ServerInfo serverInfo, ResourcePackSendS2CPacket packet) {		try {
 			String serverKey = serverInfo != null ? ServerPackCacheState.keyFor(serverInfo) : ServerPackCacheState.currentServerKey();
 
 			if (serverKey == null || !isHttpUrl(packet.url())) {

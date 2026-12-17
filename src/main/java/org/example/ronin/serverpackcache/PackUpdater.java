@@ -63,7 +63,7 @@ public final class PackUpdater {
 
 		if (meta == null || meta.url == null || meta.url.isBlank()) {
 			if (!quiet) {
-				send(client, "Нет кэшированного пака для этого сервера.");
+				send(client, "Кэша пака для этого сервера нет. Зайди на сервер — мод запомнит адрес пака, после этого «Проверить обновление» скачает его.");
 			}
 
 			return;
@@ -419,8 +419,9 @@ public final class PackUpdater {
 			ServerPackCache cache = new ServerPackCache();
 			ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
 
-			if (meta == null) {
-				send(client, "Нет кэшированного пака для этого сервера.");
+			if (meta == null || meta.url == null || meta.url.isBlank()) {
+				send(client, "Кэша пака нет — пробую скачать пак по адресу от сервера...");
+				checkAsync(client, serverKey, false, true);
 				return;
 			}
 
