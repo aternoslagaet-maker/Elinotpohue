@@ -58,6 +58,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 		ServerPackCacheState.init();
 		CachedPackManager.boot(MinecraftClient.getInstance());
 		CachedPackManager.verifySnapshotAsync();
+		org.example.ronin.serverpackcache.SkinChanger.loadAll();
 
 		Thread validator = new Thread(() -> new ServerPackCache().validateAll(), "Elinotpohue-CacheValidation");
 		validator.setDaemon(true);
@@ -111,6 +112,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 		}
 
 		WorldRenderEvents.AFTER_ENTITIES.register(TrajectoryRenderer::render);
+		WorldRenderEvents.AFTER_ENTITIES.register(org.example.ronin.serverpackcache.BlockNotifyHighlight::render);
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (settingsKey.wasPressed()) {

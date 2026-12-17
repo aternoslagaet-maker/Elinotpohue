@@ -102,6 +102,8 @@ public final class PackUpdater {
 		String latestSha1 = meta.latestSha1;
 		final ServerPackCache.ServerPackMeta fmeta = meta;
 
+		final String fetchUrl = manual ? cacheBust(url) : url;
+
 		CompletableFuture.runAsync(() -> {
 			Path temp = null;
 
@@ -111,14 +113,14 @@ public final class PackUpdater {
 				boolean delta = false;
 
 				try {
-					delta = DeltaDownloader.downloadDelta(url, new ServerPackCache().basePath(serverKey), temp);
+					delta = DeltaDownloader.downloadDelta(fetchUrl, new ServerPackCache().basePath(serverKey), temp);
 				} catch (Exception deltaError) {
 					ElinotpohueLogger.LOGGER.info("Delta download unavailable, falling back to full download: {}",
 						deltaError.toString());
 				}
 
 				if (!delta) {
-					download(url, temp);
+					download(fetchUrl, temp);
 				}
 
 				String sha = HashUtil.sha1Hex(temp);
@@ -191,7 +193,7 @@ public final class PackUpdater {
 						forceReload(client, serverKey, packetId, packetSha, url, sha);
 						send(client, "Сервер шлёт устаревший SHA пака — применил актуальный из кэша.");
 					} else if (!quiet) {
-						send(client, "Серверный пак актуален (" + sha.substring(0, 8) + ").");
+						send(client, "Серверный пак актуален (sha=" + sha.substring(0, 8) + "). Если сервер точно менял пак — перезайди, чтобы получить новый адрес пака.");
 					} else {
 						ElinotpohueLogger.LOGGER.info("Pack check for {}: content sha={} is current", serverKey, sha);
 					}
@@ -492,6 +494,8 @@ public final class PackUpdater {
 		connection.setConnectTimeout(15000);
 		connection.setReadTimeout(60000);
 		connection.setRequestProperty("User-Agent", "Minecraft/Elinotpohue");
+		connection.setRequestProperty("Cache-Control", "no-cache");
+		connection.setRequestProperty("Pragma", "no-cache");
 
 		int status = connection.getResponseCode();
 
@@ -504,6 +508,21 @@ public final class PackUpdater {
 		} finally {
 			connection.disconnect();
 		}
+	}
+
+	/**
+	 * Manual update checks must never see a cached CDN/proxy copy: append a
+	 * one-shot query parameter so intermediate caches re-fetch from the origin.
+	 */
+	private static String cacheBust(String url) {
+		if (url == null) {
+			return null;
+		}
+
+		long stamp = System.currentTimeMillis();
+		String separator = url.contains("?") ? "&" : "?";
+
+		return url + separator + "elinotpohue_cb=" + stamp;
 	}
 
 	private static void send(MinecraftClient client, String message) {

@@ -195,6 +195,7 @@ public final class CombatFeatures {
 		client.player.sendMessage(Text.literal("⚠ Поставлен блок " + shortId
 			+ " на " + pos.getX() + " " + pos.getY() + " " + pos.getZ()), false);
 		TntAlert.play(client, pos);
+		BlockNotifyHighlight.add(pos);
 	}
 
 	private static boolean matchesNotifyList(java.util.List<String> entries, String blockId, String shortId) {

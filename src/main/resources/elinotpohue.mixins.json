@@ -32,7 +32,8 @@
 		"ResourcePackManagerAccessor",
 		"ControlsListWidgetMixin",
 		"SoundSystemMixin",
-		"FishingBobberRendererMixin"
+		"FishingBobberRendererMixin",
+		"AbstractClientPlayerEntityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

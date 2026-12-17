@@ -52,6 +52,7 @@ public class EditorCanvasScreen extends Screen {
 	private NativeImageBackedTexture canvasTextureObject;
 	private NativeImageBackedTextureHolder paletteTexture;
 	private boolean canvasDirty = true;
+	private boolean preview3d = false;
 
 	private record NativeImageBackedTextureHolder(Identifier id) {
 	}
@@ -88,6 +89,12 @@ public class EditorCanvasScreen extends Screen {
 		addDrawableChild(new SodiumButton(15 + columnWidth, bottom, columnWidth - 12, 20, Text.literal("Откатить текстуру"), button -> revert()));
 		addDrawableChild(new SodiumButton(15 + 2 * columnWidth, bottom, columnWidth - 12, 20, Text.literal("Импорт PNG..."), button -> importPng()));
 		addDrawableChild(new SodiumButton(15 + 3 * columnWidth, bottom, columnWidth - 12, 20, Text.literal("Назад"), button -> close()));
+
+		addDrawableChild(new SodiumButton(15, bottom - 24, columnWidth - 12, 20, Text.literal("Скачать PNG..."), button -> exportPng()));
+		addDrawableChild(new SodiumButton(15 + columnWidth, bottom - 24, columnWidth - 12, 20, preview3dLabel(), button -> {
+			preview3d = !preview3d;
+			button.setMessage(preview3dLabel());
+		}));
 
 		addDrawableChild(new SliderWidget(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 16,
 			PALETTE_RADIUS * 2, 18, Text.literal("Кисть: " + brushSize), (brushSize - 1) / (double) (MAX_BRUSH - 1)) {
@@ -261,8 +268,43 @@ public class EditorCanvasScreen extends Screen {
 		}
 	}
 
-	private void importPng() {
+	private Text preview3dLabel() {
+		return Text.literal(preview3d ? "3D-превью: вкл" : "3D-превью: выкл");
+	}
+
+	private void exportPng() {
+		NativeImage image = canvas;
+
 		SwingUtilities.invokeLater(() -> {
+			try {
+				JFileChooser chooser = new JFileChooser();
+				chooser.setFileFilter(new FileNameExtensionFilter("PNG изображения", "png"));
+				chooser.setSelectedFile(new java.io.File(trimToName(texturePath)));
+
+				if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) {
+					return;
+				}
+
+				java.io.File target = chooser.getSelectedFile();
+				java.io.File finalTarget = target.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")
+					? target
+					: new java.io.File(target.getParentFile(), target.getName() + ".png");
+
+				image.writeTo(finalTarget.toPath());
+				client.execute(() -> statusMessage = "Сохранено: " + finalTarget.getName());
+			} catch (Exception e) {
+				client.execute(() -> statusMessage = "Ошибка сохранения: " + e.getMessage());
+			}
+		});
+	}
+
+	private String trimToName(String path) {
+		int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+
+		return slash >= 0 ? path.substring(slash + 1) : path;
+	}
+
+	private void importPng() {		SwingUtilities.invokeLater(() -> {
 			try {
 				JFileChooser chooser = new JFileChooser();
 				chooser.setFileFilter(new FileNameExtensionFilter("PNG изображения", "png"));
@@ -356,8 +398,32 @@ public class EditorCanvasScreen extends Screen {
 
 		renderPalette(context, mouseX, mouseY);
 
+		if (preview3d && canvasTexture != null) {
+			render3dPreview(context);
+		}
+
 		if (statusMessage != null) {
 			context.drawTextWithShadow(textRenderer, statusMessage, 20, height - 44, 0xFF80FF80);
+		}
+	}
+
+	private void render3dPreview(DrawContext context) {
+		int panelH = 220;
+		int panelY = height - panelH - 8;
+		int panelX = width - 170;
+
+		context.fill(panelX, panelY, panelX + 160, panelY + panelH, 0xAA101018);
+		drawFrame(context, panelX, panelY, 160, panelH, UiHelper.BORDER_COLOR);
+		context.drawCenteredTextWithShadow(textRenderer, "Превью", panelX + 80, panelY + 4, UiHelper.SODIUM_DIM);
+
+		Identifier texture = canvasTexture.id();
+		int w = canvas.getWidth();
+		int h = canvas.getHeight();
+
+		if (w == 64 && h == 64) {
+			IsoSkinPreview.renderPlayer(context, texture, panelX + 80, panelY + 26, 3.6F);
+		} else {
+			IsoSkinPreview.renderCube(context, texture, w, h, panelX + 80, panelY + panelH / 2 + 10, 96.0F);
 		}
 	}
 

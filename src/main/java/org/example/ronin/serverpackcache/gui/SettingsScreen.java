@@ -64,26 +64,24 @@ public class SettingsScreen extends Screen {
 				ModConfig.get().overlayEnabled = value;
 				String key = currentServerKey();
 
-				if (value && key != null && cache.findOverlay(key).isEmpty()) {
-					cache.loadDiffManifest(key).ifPresent(manifest -> {
-						String baseSha = cache.readMeta(key).map(meta -> meta.baseSha1).orElse(null);
+				if (value && key != null) {
+					try {
+						var base = cache.basePath(key);
+						var latest = cache.latestVersionPath(key);
 
-						if (manifest.baseSha1() == null || !manifest.baseSha1().equals(baseSha)) {
-							return;
-						}
+						if (java.nio.file.Files.isRegularFile(base) && latest.isPresent()) {
+							cache.rebuildOverlay(key,
+								org.example.ronin.serverpackcache.OverlayBuilder.changedPaths(base, latest.get()));
 
-						try {
-							java.util.Set<String> selected = new java.util.HashSet<>();
-
-							for (ServerPackCache.DiffEntry entry : manifest.entries()) {
-								selected.add(entry.path());
+							if (client != null && client.player != null) {
+								client.player.sendMessage(Text.literal("Дельта-оверлей собран (" + latest.get().getFileName() + ")."), false);
 							}
-
-							cache.rebuildOverlay(key, selected);
-						} catch (Exception e) {
-							org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild delta overlay for {}", key, e);
+						} else if (client != null && client.player != null) {
+							client.player.sendMessage(Text.literal("Нет базовой или последней версии пака в кэше — оверлей не собрать."), false);
 						}
-					});
+					} catch (Exception e) {
+						org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild delta overlay for {}", key, e);
+					}
 				}
 
 				var manager = org.example.ronin.serverpackcache.CachedPackManager.currentManager();
@@ -221,6 +219,11 @@ public class SettingsScreen extends Screen {
 		} else if (tab == 1) {
 			y = addToggle(y, contentWidth, colWidth, "Авто-рыбалка: ", value -> ModConfig.get().autoFishing = value, () -> ModConfig.get().autoFishing);
 			y = addToggle(y, contentWidth, colWidth, "Скрывать поплавок: ", value -> ModConfig.get().hideFishingBobber = value, () -> ModConfig.get().hideFishingBobber);
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Скины (локально)..."), button -> {
+				client.setScreen(new SkinChangerScreen(this));
+			}));
+			y += 26;
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);
 			y = addCycler(y, contentWidth, colWidth, "Траектории: ", 4, () -> ModConfig.get().trajectoryMode, value -> ModConfig.get().trajectoryMode = value, TRAJECTORY_NAMES);
 			y = addToggle(y, contentWidth, colWidth, "Таймер ТНТ: ", value -> ModConfig.get().tntTimerEnabled = value, () -> ModConfig.get().tntTimerEnabled);
