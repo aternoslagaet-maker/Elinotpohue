@@ -80,6 +80,14 @@ public class ModConfig {
 	public java.util.List<String> pinnedLegs = new java.util.ArrayList<>();
 	public String pvpStartPattern = "";
 
+	public boolean autoFishing = false;
+	public boolean hideFishingBobber = false;
+	public int hubX = 4;
+	public int hubY = 70;
+	public double hubScale = 1.0;
+	public double hubBgAlpha = 0.55;
+	public double hubCellAlpha = 0.55;
+
 	public static ModConfig get() {
 		if (instance == null) {
 			instance = load();

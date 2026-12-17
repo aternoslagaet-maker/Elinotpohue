@@ -15,6 +15,7 @@ import net.minecraft.text.Text;
 import org.example.ronin.serverpackcache.CachedPackManager;
 import org.example.ronin.serverpackcache.LegHints;
 import org.example.ronin.serverpackcache.LegsCrafts;
+import org.example.ronin.serverpackcache.LegsCraftItems;
 import org.example.ronin.serverpackcache.LegsHud;
 import org.example.ronin.serverpackcache.PvpPredictor;
 import org.example.ronin.serverpackcache.PvpPredictorHud;
@@ -84,6 +85,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 
 		LegHints.init();
 		LegsCrafts.init();
+		LegsCraftItems.init();
 		PvpPredictor.init();
 		PvpPredictor.exportTemplate();
 
@@ -128,6 +130,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 			}
 
 			XpRepair.tick(client, repairPresses);
+			org.example.ronin.serverpackcache.AutoFishing.tick(client);
 
 			for (int i = 0; i < commandKeys.length; i++) {
 				KeyBinding key = commandKeys[i];

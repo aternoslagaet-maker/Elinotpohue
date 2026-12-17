@@ -173,7 +173,11 @@ public class SettingsScreen extends Screen {
 			}));
 			y += 26;
 
-			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Реле инвентарей..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Хаб лег..."), button -> {
+				client.setScreen(new HubConfigScreen(this));
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Реле инвентарей..."), button -> {
 				client.setScreen(new RelayScreen(this));
 			}));
 
@@ -203,6 +207,8 @@ public class SettingsScreen extends Screen {
 				client.setScreen(new EditorListScreen(this, currentServerKey()));
 			}));
 		} else if (tab == 1) {
+			y = addToggle(y, contentWidth, colWidth, "Авто-рыбалка: ", value -> ModConfig.get().autoFishing = value, () -> ModConfig.get().autoFishing);
+			y = addToggle(y, contentWidth, colWidth, "Скрывать поплавок: ", value -> ModConfig.get().hideFishingBobber = value, () -> ModConfig.get().hideFishingBobber);
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);
 			y = addCycler(y, contentWidth, colWidth, "Траектории: ", 4, () -> ModConfig.get().trajectoryMode, value -> ModConfig.get().trajectoryMode = value, TRAJECTORY_NAMES);
 			y = addToggle(y, contentWidth, colWidth, "Таймер ТНТ: ", value -> ModConfig.get().tntTimerEnabled = value, () -> ModConfig.get().tntTimerEnabled);

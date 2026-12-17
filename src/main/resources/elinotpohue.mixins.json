@@ -30,7 +30,9 @@
 		"PlayerArmorLabelMixin",
 		"ResourcePackManagerMixin",
 		"ResourcePackManagerAccessor",
-		"ControlsListWidgetMixin"
+		"ControlsListWidgetMixin",
+		"SoundSystemMixin",
+		"FishingBobberRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
