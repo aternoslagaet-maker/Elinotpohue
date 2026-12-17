@@ -42,7 +42,7 @@ public final class PackUpdater {
 		ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
 		Path baseFile = cache.basePath(serverKey);
 
-		if (meta != null && !meta.knownBadContent && Files.isRegularFile(baseFile) && !DeltaDownloader.fullyValid(baseFile)) {
+		if (meta != null && (!meta.knownBadContent || manual) && Files.isRegularFile(baseFile) && !DeltaDownloader.fullyValid(baseFile)) {
 			ElinotpohueLogger.LOGGER.warn("Cached pack for {} is corrupt; wiping cache and re-downloading", serverKey);
 
 			if (!quiet) {
@@ -122,10 +122,11 @@ public final class PackUpdater {
 				}
 
 				String sha = HashUtil.sha1Hex(temp);
+				boolean freshValid = DeltaDownloader.fullyValid(temp);
 				boolean alreadyCached = sha.equalsIgnoreCase(baseSha1)
 					|| (latestSha1 != null && sha.equalsIgnoreCase(latestSha1));
 
-				if (!DeltaDownloader.fullyValid(temp)) {
+				if (!freshValid) {
 					ElinotpohueLogger.LOGGER.warn("Freshly downloaded pack for {} is still invalid (broken PNG/zip on the server side)", serverKey);
 
 					try {
@@ -156,6 +157,27 @@ public final class PackUpdater {
 				}
 
 				if (alreadyCached) {
+					if (freshValid && !DeltaDownloader.fullyValid(baseFile)) {
+						try {
+							Files.createDirectories(baseFile.getParent());
+							Files.copy(temp, baseFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+							ServerPackCache repairCache = new ServerPackCache();
+							ServerPackCache.ServerPackMeta repairMeta = repairCache.readMeta(serverKey).orElse(null);
+
+							if (repairMeta != null && repairMeta.knownBadContent) {
+								repairMeta.knownBadContent = false;
+								repairCache.writeMeta(serverKey, repairMeta);
+							}
+
+							if (!quiet) {
+								send(client, "Заменил битый кэш пака заново скачанной копией.");
+							}
+						} catch (Exception e) {
+							ElinotpohueLogger.LOGGER.warn("Failed to replace corrupt cached pack for {}", serverKey, e);
+						}
+					}
+
 					boolean stalePacketSha = packetSha != null && !sha.equalsIgnoreCase(packetSha);
 
 					if (stalePacketSha && packetId != null) {

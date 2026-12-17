@@ -60,34 +60,46 @@ public class SettingsScreen extends Screen {
 		if (tab == 0) {
 			addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
 			addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> {
-			ModConfig.get().overlayEnabled = value;
-			String key = currentServerKey();
+			try {
+				ModConfig.get().overlayEnabled = value;
+				String key = currentServerKey();
 
-			if (value && key != null && cache.findOverlay(key).isEmpty() && cache.loadDiffManifest(key).isPresent()) {
-				try {
-					java.util.Set<String> selected = new java.util.HashSet<>();
+				if (value && key != null && cache.findOverlay(key).isEmpty()) {
+					cache.loadDiffManifest(key).ifPresent(manifest -> {
+						String baseSha = cache.readMeta(key).map(meta -> meta.baseSha1).orElse(null);
 
-					for (ServerPackCache.DiffEntry entry : cache.loadDiffManifest(key).get().entries()) {
-						selected.add(entry.path());
-					}
+						if (manifest.baseSha1() == null || !manifest.baseSha1().equals(baseSha)) {
+							return;
+						}
 
-					cache.rebuildOverlay(key, selected);
-				} catch (Exception e) {
-					org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild delta overlay for {}", key, e);
+						try {
+							java.util.Set<String> selected = new java.util.HashSet<>();
+
+							for (ServerPackCache.DiffEntry entry : manifest.entries()) {
+								selected.add(entry.path());
+							}
+
+							cache.rebuildOverlay(key, selected);
+						} catch (Exception e) {
+							org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild delta overlay for {}", key, e);
+						}
+					});
 				}
-			}
 
-			var manager = org.example.ronin.serverpackcache.CachedPackManager.currentManager();
+				var manager = org.example.ronin.serverpackcache.CachedPackManager.currentManager();
 
-			if (manager != null) {
-				org.example.ronin.serverpackcache.ServerPackInterceptor.ensureOverlays(manager);
-				org.example.ronin.serverpackcache.ServerPackStates.firePackChanged(manager);
-			}
+				if (manager != null) {
+					org.example.ronin.serverpackcache.ServerPackInterceptor.ensureOverlays(manager);
+					org.example.ronin.serverpackcache.ServerPackStates.firePackChanged(manager);
+				}
 
-			if (client != null) {
-				client.reloadResources();
+				if (client != null) {
+					client.reloadResources();
+				}
+			} catch (Exception e) {
+				org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to toggle delta overlay", e);
 			}
-		}, () -> ModConfig.get().overlayEnabled);
+			}, () -> ModConfig.get().overlayEnabled);
 			y += 26;
 			addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
 			addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);

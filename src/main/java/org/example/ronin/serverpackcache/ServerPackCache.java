@@ -189,6 +189,20 @@ public class ServerPackCache {
 		}
 	}
 
+	public void clearEditorOverlay(String serverKey) {
+		try {
+			Files.deleteIfExists(editorOverlayPath(serverKey));
+			ServerPackMeta meta = readMeta(serverKey).orElse(null);
+
+			if (meta != null && meta.editorOverlaySha1 != null) {
+				meta.editorOverlaySha1 = null;
+				writeMeta(serverKey, meta);
+			}
+		} catch (IOException e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to clear editor overlay for {}", serverKey, e);
+		}
+	}
+
 	public void saveOverlayMeta(String serverKey, String overlaySha, int fileCount, long bytes) throws IOException {
 		ServerPackMeta meta = readMeta(serverKey).orElseGet(ServerPackMeta::new);
 		meta.overlaySha1 = overlaySha;

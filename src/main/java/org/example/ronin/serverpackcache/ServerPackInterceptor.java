@@ -484,6 +484,18 @@ public final class ServerPackInterceptor {
 			Path overlay = ModConfig.get().overlayEnabled ? CACHE.findOverlay(serverKey).orElse(null) : null;
 			Path editorOverlay = CACHE.findEditorOverlay(serverKey).orElse(null);
 
+			if (overlay != null && !org.example.ronin.serverpackcache.DeltaDownloader.fullyValid(overlay)) {
+				ElinotpohueLogger.LOGGER.warn("Delta overlay for {} has broken entries; dropping it", serverKey);
+				CACHE.clearOverlay(serverKey);
+				overlay = null;
+			}
+
+			if (editorOverlay != null && !org.example.ronin.serverpackcache.DeltaDownloader.fullyValid(editorOverlay)) {
+				ElinotpohueLogger.LOGGER.warn("Editor overlay for {} has broken entries; dropping it", serverKey);
+				CACHE.clearEditorOverlay(serverKey);
+				editorOverlay = null;
+			}
+
 			if (overlay != null) {
 				addLocalPack(manager, overlayId, overlay);
 				CachedPackManager.markPushed(overlayId);
@@ -531,10 +543,17 @@ public final class ServerPackInterceptor {
 				return;
 			}
 
-			CACHE.findEditorOverlay(serverKey).ifPresent(overlay -> {
-				addLocalPack(manager, editorOverlayId(serverKey), overlay);
-				CachedPackManager.markPushed(editorOverlayId(serverKey));
-			});
+			if (CACHE.findEditorOverlay(serverKey)
+					.filter(overlay -> org.example.ronin.serverpackcache.DeltaDownloader.fullyValid(overlay))
+					.isPresent()) {
+				CACHE.findEditorOverlay(serverKey).ifPresent(overlay -> {
+					addLocalPack(manager, editorOverlayId(serverKey), overlay);
+					CachedPackManager.markPushed(editorOverlayId(serverKey));
+				});
+			} else if (CACHE.findEditorOverlay(serverKey).isPresent()) {
+				ElinotpohueLogger.LOGGER.warn("Editor overlay for {} is corrupt; dropping it", serverKey);
+				CACHE.clearEditorOverlay(serverKey);
+			}
 			ServerPackStates.firePackChanged(manager);
 			ElinotpohueLogger.LOGGER.info("Applied editor overlay for {}", serverKey);
 		} catch (Exception e) {

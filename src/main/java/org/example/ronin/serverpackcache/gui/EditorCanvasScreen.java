@@ -609,10 +609,27 @@ public class EditorCanvasScreen extends Screen {
 	}
 
 	private void drawCheckerboard(DrawContext context, int x, int y, int width, int height) {
-		for (int cy = 0; cy * 8 < height; cy++) {
-			for (int cx = 0; cx * 8 < width; cx++) {
+		int cell = Math.max(8, Math.max(width, height) / 96);
+		int x0 = Math.max(x, 0);
+		int y0 = Math.max(y, 0);
+		int x1 = Math.min(x + width, this.width);
+		int y1 = Math.min(y + height, this.height);
+
+		if (x1 <= x0 || y1 <= y0) {
+			return;
+		}
+
+		int startCx = (x0 - x) / cell;
+		int startCy = (y0 - y) / cell;
+		int endCx = (x1 - x + cell - 1) / cell;
+		int endCy = (y1 - y + cell - 1) / cell;
+
+		for (int cy = startCy; cy < endCy; cy++) {
+			for (int cx = startCx; cx < endCx; cx++) {
 				int color = (cx + cy) % 2 == 0 ? 0xFF404048 : 0xFF505058;
-				context.fill(x + cx * 8, y + cy * 8, Math.min(x + cx * 8 + 8, x + width), Math.min(y + cy * 8 + 8, y + height), color);
+				int px = x + cx * cell;
+				int py = y + cy * cell;
+				context.fill(px, py, Math.min(px + cell, x + width), Math.min(py + cell, y + height), color);
 			}
 		}
 	}

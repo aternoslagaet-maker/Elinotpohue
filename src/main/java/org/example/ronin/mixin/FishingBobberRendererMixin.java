@@ -25,7 +25,7 @@ public class FishingBobberRendererMixin {
 		double z,
 		CallbackInfoReturnable<Boolean> cir
 	) {
-		if (!ModConfig.get().hideFishingBobber) {
+		if (!ModConfig.get().hideFishingBobber || org.example.ronin.serverpackcache.Stealth.active()) {
 			return;
 		}
 

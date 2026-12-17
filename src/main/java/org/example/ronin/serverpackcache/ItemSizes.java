@@ -85,7 +85,8 @@ public final class ItemSizes {
 
 	/**
 	 * Keys prefixed with "R|" apply only to the main hand, "L|" only to the
-	 * off-hand; plain keys apply to both. Hand-specific entries win first.
+	 * off-hand; plain keys apply to the main hand only, so a size picked for
+	 * the right hand never leaks to the left one. Hand-specific entries win first.
 	 */
 	private static Double lookup(ItemStack stack, Map<String, Double> overrides, boolean mainHand) {
 		if (overrides == null || overrides.isEmpty()) {
@@ -104,6 +105,10 @@ public final class ItemSizes {
 
 		if (handSpecific != null) {
 			return handSpecific;
+		}
+
+		if (!mainHand) {
+			return null;
 		}
 
 		Double exact = overrides.get(full);
