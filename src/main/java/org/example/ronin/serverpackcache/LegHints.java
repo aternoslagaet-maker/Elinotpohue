@@ -35,6 +35,71 @@ public final class LegHints {
 	public static void init() {
 		load();
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> onChat(message));
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> onCraftChat(message));
+	}
+
+	/**
+	 * astrummc announces crafted legs in chat ("Игрок [5] Ник скрафтил Фатаки").
+	 * When the local player crafts a leg that is pinned in the HUD, unpin it.
+	 */
+	private static void onCraftChat(Text message) {
+		String plain = message.getString();
+		int marker = plain.indexOf("скрафтил");
+
+		if (marker < 0) {
+			return;
+		}
+
+		String legName = plain.substring(marker + "скрафтил".length()).trim();
+
+		if (legName.isEmpty()) {
+			return;
+		}
+
+		String crafter = plain.substring(0, marker).trim();
+		int lastSpace = crafter.lastIndexOf(' ');
+
+		if (lastSpace >= 0) {
+			crafter = crafter.substring(lastSpace + 1).trim();
+		}
+
+		MinecraftClient client = MinecraftClient.getInstance();
+
+		if (client == null || client.player == null) {
+			return;
+		}
+
+		String self = client.player.getName().getString();
+
+		if (crafter.isEmpty() || !crafter.equalsIgnoreCase(self)) {
+			return;
+		}
+
+		List<String> pinned = ModConfig.get().pinnedLegs;
+
+		if (pinned == null || pinned.isEmpty()) {
+			return;
+		}
+
+		String crafted = normalize(legName);
+		String toRemove = null;
+
+		for (String name : pinned) {
+			if (normalize(name).equals(crafted)) {
+				toRemove = name;
+				break;
+			}
+		}
+
+		if (toRemove != null) {
+			pinned.remove(toRemove);
+			ModConfig.get().save();
+			client.player.sendMessage(Text.literal("§7Лега §f" + toRemove + "§7 скрафчлена — убрана из HUD."), false);
+		}
+	}
+
+	private static String normalize(String name) {
+		return name.toLowerCase(java.util.Locale.ROOT).replace('ё', 'е').replaceAll("\\s+", " ").trim();
 	}
 
 	private static Path path() {

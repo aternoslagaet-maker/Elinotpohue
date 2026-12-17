@@ -253,6 +253,37 @@ public final class CachedPackManager {
 		return Files.isRegularFile(file) ? file : null;
 	}
 
+	/**
+	 * Deletes vanilla's own download cache for a pack id. We seed that cache
+	 * ourselves, so when our base turns out to be corrupt the seeded copies
+	 * keep serving broken textures even after a full re-download — purge them.
+	 */
+	public static void purgeVanillaDownloadCache(String packId) {
+		if (packId == null || packId.isBlank()) {
+			return;
+		}
+
+		Path dir = downloadsDir().resolve(packId);
+
+		if (!Files.isDirectory(dir)) {
+			return;
+		}
+
+		try (java.util.stream.Stream<Path> files = Files.walk(dir)) {
+			files.sorted(java.util.Comparator.reverseOrder()).forEach(file -> {
+				try {
+					Files.deleteIfExists(file);
+				} catch (Exception e) {
+					ElinotpohueLogger.LOGGER.warn("Failed to delete vanilla cached pack file {}", file, e);
+				}
+			});
+
+			ElinotpohueLogger.LOGGER.info("Purged vanilla download cache for pack {}", packId);
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to purge vanilla download cache for pack {}", packId, e);
+		}
+	}
+
 	private static Path downloadsDir() {
 		return FabricLoader.getInstance().getGameDir().resolve("downloads");
 	}

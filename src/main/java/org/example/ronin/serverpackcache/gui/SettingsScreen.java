@@ -59,7 +59,20 @@ public class SettingsScreen extends Screen {
 
 		if (tab == 0) {
 			addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
-			addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> ModConfig.get().overlayEnabled = value, () -> ModConfig.get().overlayEnabled);
+			addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> {
+			ModConfig.get().overlayEnabled = value;
+
+			var manager = org.example.ronin.serverpackcache.CachedPackManager.currentManager();
+
+			if (manager != null) {
+				org.example.ronin.serverpackcache.ServerPackInterceptor.ensureOverlays(manager);
+				org.example.ronin.serverpackcache.ServerPackStates.firePackChanged(manager);
+			}
+
+			if (client != null) {
+				client.reloadResources();
+			}
+		}, () -> ModConfig.get().overlayEnabled);
 			y += 26;
 			addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
 			addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);
@@ -126,6 +139,9 @@ public class SettingsScreen extends Screen {
 				String key = currentServerKey();
 
 				if (key != null) {
+					String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
+					org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(packId);
+
 					try {
 						cache.deleteServerCache(key);
 					} catch (Exception e) {
@@ -450,6 +466,8 @@ public class SettingsScreen extends Screen {
 	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
 		if (input.getKeycode() == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE && selected >= 0 && selected < servers.size()) {
 			String key = servers.get(selected).serverKey();
+			String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
+			org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(packId);
 
 			try {
 				cache.deleteServerCache(key);

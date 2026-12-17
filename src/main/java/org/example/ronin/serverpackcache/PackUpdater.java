@@ -51,6 +51,8 @@ public final class PackUpdater {
 
 			String savedUrl = meta.url;
 
+			org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(meta.basePackId);
+
 			try {
 				cache.deleteServerCache(serverKey);
 			} catch (Exception e) {
@@ -299,6 +301,7 @@ public final class PackUpdater {
 			}
 
 			CachedPackManager.removeAllInternal(loader);
+			org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(packId);
 			cache.promoteVersionToBase(serverKey, packId, sha);
 			cache.clearOverlay(serverKey);
 
