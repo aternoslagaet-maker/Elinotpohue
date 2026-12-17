@@ -220,7 +220,18 @@ public class ElinotpohueClient implements ClientModInitializer {
 					context.getSource().sendFeedback(Text.literal("§7Реле остановлено."));
 					return 1;
 				}))
-				.then(ClientCommandManager.literal("players").executes(context -> {
+				.then(ClientCommandManager.literal("packapply").executes(context -> {
+				context.getSource().getClient().execute(() -> {
+					String key = ServerPackCacheState.currentServerKey();
+
+					if (key != null) {
+						org.example.ronin.serverpackcache.PackUpdater.applyDeferredNow(
+							context.getSource().getClient(), key);
+					}
+				});
+				return 1;
+			}))
+			.then(ClientCommandManager.literal("players").executes(context -> {
 					context.getSource().sendFeedback(Text.literal(
 						"§7В реле (" + RelayState.sorted().size() + "): §f"
 							+ RelayState.sorted().stream().map(p -> p.name).reduce((a, b) -> a + ", " + b).orElse("—")));

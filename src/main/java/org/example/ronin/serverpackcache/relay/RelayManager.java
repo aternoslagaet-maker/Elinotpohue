@@ -31,22 +31,35 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * is never involved and needs no server-side mod.
  */
 public final class RelayManager {
-	public enum Mode { OFF, HOSTING, CONNECTED }
+	public enum Mode { OFF, HOSTING, CONNECTED, P2P_HOSTING }
+
+	/** Transport-independent frame channel (TCP socket or punched UDP link). */
+	public interface Link {
+		void send(NbtCompound frame);
+
+		NbtCompound read() throws IOException;
+
+		void kill();
+
+		boolean alive();
+
+		String label();
+	}
 
 	private static final int FRAME_LIMIT = 1024 * 1024;
 
 	private static volatile Mode mode = Mode.OFF;
 	private static volatile String statusMessage = "Реле выключено";
 	private static volatile boolean hasError = false;
-	private static final List<Conn> clients = new CopyOnWriteArrayList<>();
-	private static volatile Conn upstream;
+	private static final List<Link> clients = new CopyOnWriteArrayList<>();
+	private static volatile Link upstream;
 	private static volatile ServerSocket serverSocket;
 	private static volatile boolean running = false;
 
 	private RelayManager() {
 	}
 
-	public static class Conn {
+	public static class Conn implements Link {
 		public final Socket socket;
 		private final DataInputStream in;
 		private final DataOutputStream out;
@@ -59,7 +72,8 @@ public final class RelayManager {
 			this.label = label;
 		}
 
-		synchronized void send(NbtCompound frame) {
+		@Override
+		public synchronized void send(NbtCompound frame) {
 			if (!socket.isConnected() || socket.isClosed()) {
 				return;
 			}
@@ -75,7 +89,8 @@ public final class RelayManager {
 			}
 		}
 
-		NbtCompound read() throws IOException {
+		@Override
+		public NbtCompound read() throws IOException {
 			int length = in.readInt();
 
 			if (length <= 0 || length > FRAME_LIMIT) {
@@ -87,14 +102,21 @@ public final class RelayManager {
 			return NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtSizeTracker.ofUnlimitedBytes());
 		}
 
-		void kill() {
+		@Override
+		public void kill() {
 			try {
 				socket.close();
 			} catch (IOException ignored) {
 			}
 		}
 
-		boolean alive() {
+		@Override
+		public String label() {
+			return label;
+		}
+
+		@Override
+		public boolean alive() {
 			return socket.isConnected() && !socket.isClosed();
 		}
 	}
@@ -223,6 +245,143 @@ public final class RelayManager {
 		hasError = false;
 	}
 
+	/** Adapter: a punched UDP link behaving like a relay connection. */
+	private static final class UdpLinkConn implements Link {
+		private final UdpFrameLink link;
+
+		UdpLinkConn(UdpFrameLink link) {
+			this.link = link;
+		}
+
+		@Override
+		public void send(NbtCompound frame) {
+			try {
+				link.send(frame);
+			} catch (IOException e) {
+				link.kill();
+
+				if (upstream == this) {
+					hasError = true;
+					statusMessage = "P2P-связь потеряна (" + e.getMessage() + ")";
+				}
+			}
+		}
+
+		@Override
+		public NbtCompound read() throws IOException {
+			return link.read();
+		}
+
+		@Override
+		public void kill() {
+			link.kill();
+		}
+
+		@Override
+		public boolean alive() {
+			return link.alive();
+		}
+
+		@Override
+		public String label() {
+			return "P2P " + link.label();
+		}
+	}
+
+	/**
+	 * P2P hosting: opens the UDP port, learns the public address via STUN and
+	 * accepts punched peers as relay clients (no port forwarding needed).
+	 */
+	public static synchronized void hostP2p(int port) {
+		stopInternal();
+
+		String code = P2pManager.open(port, true);
+
+		if (code == null) {
+			running = false;
+			mode = Mode.OFF;
+			hasError = true;
+			statusMessage = "P2P: не удалось открыть UDP-порт " + port + " или STUN недоступен. Проверь интернет/брандмауэр.";
+			return;
+		}
+
+		running = true;
+		mode = Mode.P2P_HOSTING;
+		hasError = false;
+		statusMessage = "P2P: твой код " + code + " — отправь другу, сам введи его код и жми «Соединиться P2P».";
+		startThreads();
+	}
+
+	/**
+	 * P2P connect: punches toward the peer's code. Without an existing P2P
+	 * hosting session this client connects upstream; with one, it just punches
+	 * back (needed for symmetric NATs on both sides).
+	 */
+	public static synchronized void connectP2p(String code) {
+		InetSocketAddress target = P2pManager.parseCode(code);
+
+		if (target == null) {
+			hasError = true;
+			statusMessage = "P2P: неверный код «" + code + "», нужен формат ip:порт";
+			return;
+		}
+
+		if (!P2pManager.running()) {
+			String own = P2pManager.open(0, false);
+
+			if (own == null) {
+				hasError = true;
+				statusMessage = "P2P: не удалось открыть UDP-сокет или STUN недоступен.";
+				return;
+			}
+		}
+
+		boolean hosting = mode == Mode.P2P_HOSTING;
+		P2pManager.beginPunch(target, 30);
+		statusMessage = "P2P: пробиваю NAT к " + target.getAddress().getHostAddress() + ":" + target.getPort() + "...";
+		hasError = false;
+
+		if (hosting) {
+			return;
+		}
+
+		Thread opener = new Thread(() -> {
+			UdpFrameLink link = P2pManager.awaitLink(target, 35);
+			final UdpLinkConn conn;
+
+			synchronized (RelayManager.class) {
+				if (link == null) {
+					if (running && mode == Mode.OFF) {
+						P2pManager.shutdown();
+					}
+
+					hasError = true;
+					statusMessage = "P2P: не удалось пробить NAT за 30 сек. Оба должны нажать «P2P-хостинг» и обменяться кодами; если у обоих серый IP (CGNAT) — только ZeroTier/Hamachi.";
+					return;
+				}
+
+				if (mode == Mode.P2P_HOSTING) {
+					return;
+				}
+
+				conn = new UdpLinkConn(link);
+				upstream = conn;
+				running = true;
+				mode = Mode.CONNECTED;
+				hasError = false;
+				statusMessage = "P2P: подключён к " + conn.label();
+			}
+
+			conn.send(hello());
+			conn.send(snapshot());
+			startThreads();
+			readLoop(conn);
+		}, "Elinotpohue-P2pConnect");
+
+		opener.setDaemon(true);
+		opener.start();
+	}
+
 	private static String connectHint(IOException e) {
 		String raw = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
 
@@ -262,12 +421,14 @@ public final class RelayManager {
 			}
 		}
 
-		for (Conn conn : clients) {
+		P2pManager.shutdown();
+
+		for (Link conn : clients) {
 			conn.kill();
 		}
 
 		clients.clear();
-		Conn up = upstream;
+		Link up = upstream;
 
 		if (up != null) {
 			up.kill();
@@ -309,7 +470,7 @@ public final class RelayManager {
 		}
 	}
 
-	private static void readLoop(Conn conn) {
+	private static void readLoop(Link conn) {
 		while (running && conn.alive()) {
 			NbtCompound frame;
 
@@ -338,12 +499,12 @@ public final class RelayManager {
 		}
 	}
 
-	private static void spread(Conn from, NbtCompound frame) {
+	private static void spread(Link from, NbtCompound frame) {
 		if (frame == null) {
 			return;
 		}
 
-		for (Conn conn : clients) {
+		for (Link conn : clients) {
 			if (conn != from && conn.alive()) {
 				conn.send(frame);
 			}
@@ -362,10 +523,10 @@ public final class RelayManager {
 
 			NbtCompound snap = snapshot();
 
-			if (mode == Mode.HOSTING) {
+			if (mode == Mode.HOSTING || mode == Mode.P2P_HOSTING) {
 				spread(null, snap);
 			} else if (mode == Mode.CONNECTED) {
-				Conn up = upstream;
+				Link up = upstream;
 
 				if (up != null) {
 					up.send(snap);
@@ -541,7 +702,8 @@ public final class RelayManager {
 	public static String connectionInfo() {
 		return switch (mode) {
 			case HOSTING -> "Хостим: порт " + activePort + ", подключено: " + clients.size();
-			case CONNECTED -> "Подключён: " + (upstream != null ? upstream.label : "?");
+			case CONNECTED -> "Подключён: " + (upstream != null ? upstream.label() : "?");
+			case P2P_HOSTING -> "P2P-хостим: " + P2pManager.publicAddress() + ", подключено: " + clients.size();
 			case OFF -> "Выключено";
 		};
 	}

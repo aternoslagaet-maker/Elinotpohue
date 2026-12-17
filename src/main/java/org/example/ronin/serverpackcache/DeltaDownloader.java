@@ -29,6 +29,43 @@ public final class DeltaDownloader {
 	private DeltaDownloader() {
 	}
 
+	/** Streams every entry of a zip verifying it can be read end to end (CRC). */
+	public static boolean fullyValid(Path file) {
+		if (file == null || !java.nio.file.Files.isRegularFile(file)) {
+			return false;
+		}
+
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file.toFile())) {
+			if (zip.size() == 0) {
+				return false;
+			}
+
+			java.util.Enumeration<? extends java.util.zip.ZipEntry> enumeration = zip.entries();
+			byte[] buffer = new byte[1 << 16];
+
+			while (enumeration.hasMoreElements()) {
+				java.util.zip.ZipEntry entry = enumeration.nextElement();
+
+				if (entry.isDirectory()) {
+					continue;
+				}
+
+				try (InputStream in = zip.getInputStream(entry)) {
+					while (in.read(buffer) >= 0) {
+					}
+				} catch (IOException e) {
+					ElinotpohueLogger.LOGGER.warn("Cached pack entry {} is corrupt", entry.getName(), e);
+					return false;
+				}
+			}
+
+			return true;
+		} catch (IOException e) {
+			ElinotpohueLogger.LOGGER.warn("Cached pack is not a readable zip", e);
+			return false;
+		}
+	}
+
 	public static boolean downloadDelta(String url, Path baseZip, Path target) throws Exception {
 		if (baseZip == null || !Files.isRegularFile(baseZip) || Files.size(baseZip) == 0) {
 			return false;
@@ -151,10 +188,78 @@ public final class DeltaDownloader {
 			return false;
 		}
 
+		if (!validateZip(temp, newEntries)) {
+			ElinotpohueLogger.LOGGER.warn("Delta-reconstructed pack failed validation, falling back to full download");
+			return false;
+		}
+
 		ElinotpohueLogger.LOGGER.info(
 			"Delta pack download: {} entries reused from cache, {} fetched ({} KB instead of {} KB)",
 			copiedFromBase, fetched, fetchedBytes / 1024, total / 1024);
 		return true;
+	}
+
+	/**
+	 * Definitive integrity gate for a reconstructed zip: reopens it, checks the
+	 * entry count and streams every entry comparing CRC32 against the server's
+	 * central directory. Any reconstruction bug therefore results in a fallback
+	 * to a full download instead of a silently broken pack.
+	 */
+	private static boolean validateZip(Path file, List<CdEntry> expected) {
+		Map<String, Long> expectedCrc = new LinkedHashMap<>();
+
+		for (CdEntry entry : expected) {
+			expectedCrc.put(entry.name, entry.crc);
+		}
+
+		try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file.toFile())) {
+			if (zip.size() != expected.size()) {
+				ElinotpohueLogger.LOGGER.warn("Zip entry count mismatch: {} vs expected {}", zip.size(), expected.size());
+				return false;
+			}
+
+			java.util.Enumeration<? extends java.util.zip.ZipEntry> enumeration = zip.entries();
+			java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+			byte[] buffer = new byte[1 << 16];
+
+			while (enumeration.hasMoreElements()) {
+				java.util.zip.ZipEntry entry = enumeration.nextElement();
+
+				if (entry.isDirectory()) {
+					continue;
+				}
+
+				Long want = expectedCrc.get(entry.getName());
+
+				if (want == null) {
+					ElinotpohueLogger.LOGGER.warn("Reconstructed zip has unexpected entry {}", entry.getName());
+					return false;
+				}
+
+				crc.reset();
+
+				try (InputStream in = zip.getInputStream(entry)) {
+					int read;
+
+					while ((read = in.read(buffer)) >= 0) {
+						crc.update(buffer, 0, read);
+					}
+				} catch (IOException e) {
+					ElinotpohueLogger.LOGGER.warn("Failed to read entry {} from reconstructed zip", entry.getName(), e);
+					return false;
+				}
+
+				if (crc.getValue() != want) {
+					ElinotpohueLogger.LOGGER.warn("CRC mismatch for {} in reconstructed zip", entry.getName());
+					return false;
+				}
+			}
+
+			return true;
+		} catch (IOException e) {
+			ElinotpohueLogger.LOGGER.warn("Reconstructed zip is not readable", e);
+			return false;
+		}
 	}
 
 	private static long probeTotalSize(String url) throws IOException {

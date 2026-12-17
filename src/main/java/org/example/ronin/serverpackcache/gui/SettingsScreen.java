@@ -111,8 +111,14 @@ public class SettingsScreen extends Screen {
 				}
 			}));
 
-			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Редактор текстур..."), button -> {
-				client.setScreen(new EditorListScreen(this, currentServerKey()));
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Применить новый пак"), button -> {
+				String key = currentServerKey();
+
+				if (key != null) {
+					org.example.ronin.serverpackcache.PackUpdater.applyDeferredNow(client, key);
+				} else if (client.player != null) {
+					client.player.sendMessage(Text.literal("Нет выбранного сервера."), false);
+				}
 			}));
 			y += 26;
 
@@ -159,6 +165,11 @@ public class SettingsScreen extends Screen {
 				ModConfig.get().stealthMode = !ModConfig.get().stealthMode;
 				ModConfig.get().save();
 				button.setMessage(Text.literal("Скрытный режим: " + (ModConfig.get().stealthMode ? "ВКЛ" : "выкл")));
+			}));
+			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Редактор текстур..."), button -> {
+				client.setScreen(new EditorListScreen(this, currentServerKey()));
 			}));
 		} else if (tab == 1) {
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);

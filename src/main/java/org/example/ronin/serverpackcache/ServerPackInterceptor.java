@@ -218,12 +218,28 @@ public final class ServerPackInterceptor {
 
 	private static void scheduleDeferredUpdate(String serverKey, UUID packetId, String sha, String url) {
 		deferredUpdate = new DeferredUpdate(serverKey, packetId, sha, url);
+
+		try {
+			ServerPackCache cache = new ServerPackCache();
+			ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
+
+			if (meta != null) {
+				meta.packetSha1 = sha;
+				meta.url = url;
+				cache.writeMeta(serverKey, meta);
+			}
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to record packet sha for deferred update", e);
+		}
+
 		PackUpdater.prefetchAsync(MinecraftClient.getInstance(), serverKey, url, sha);
 	}
 
 	/**
-	 * Called when the PLAY phase starts: schedules the deferred pack update so
-	 * the resource reload happens well after the login checks, not during them.
+	 * Called when the PLAY phase starts: the prefetched pack update is NOT
+	 * applied automatically (an automatic reload can interrupt the server's
+	 * login checks and get the player kicked). Instead the player gets a
+	 * clickable chat button and applies it whenever they are ready.
 	 */
 	public static void onPlayJoin(MinecraftClient client) {
 		DeferredUpdate pending = deferredUpdate;
@@ -234,19 +250,16 @@ public final class ServerPackInterceptor {
 		}
 
 		if (client.player != null) {
-			client.player.sendMessage(Text.literal(
-				"Новый сервер-пак скачается в фоне и применится через 45 секунд (не мешает входу)."), false);
+			client.player.sendMessage(Text.literal("Новый сервер-пак скачан в кэш. "), false);
+			client.player.sendMessage(Text.literal("")
+				.append(Text.literal("[Применить пак]").styled(style -> style
+					.withColor(net.minecraft.util.Formatting.GREEN)
+					.withBold(true)
+					.withClickEvent(new net.minecraft.text.ClickEvent.RunCommand("/erp packapply"))
+					.withHoverEvent(new net.minecraft.text.HoverEvent.ShowText(
+						Text.literal("Применить обновление серверного пака (когда пройдёшь проверки)")))))
+				.append(Text.literal("  ← нажми, когда пройдёшь проверки на сервере")), false);
 		}
-
-		java.util.concurrent.CompletableFuture.delayedExecutor(45, java.util.concurrent.TimeUnit.SECONDS)
-			.execute(() -> {
-				if (!pending.serverKey().equals(ServerPackCacheState.currentServerKey())) {
-					return;
-				}
-
-				PackUpdater.applyDeferred(MinecraftClient.getInstance(), pending.serverKey(),
-					pending.packetId(), pending.packetSha(), pending.url());
-			});
 	}
 
 	private static void showUpdateDialog(MinecraftClient client, String serverKey, UUID packId, String sha, String url) {

@@ -38,7 +38,28 @@ public final class PackUpdater {
 
 	public static void checkAsync(MinecraftClient client, String serverKey, boolean quiet, boolean manual,
 			UUID packetId, String packetSha) {
-		ServerPackCache.ServerPackMeta meta = new ServerPackCache().readMeta(serverKey).orElse(null);
+		ServerPackCache cache = new ServerPackCache();
+		ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
+		Path baseFile = cache.basePath(serverKey);
+
+		if (meta != null && Files.isRegularFile(baseFile) && !DeltaDownloader.fullyValid(baseFile)) {
+			ElinotpohueLogger.LOGGER.warn("Cached pack for {} is corrupt; wiping cache and re-downloading", serverKey);
+
+			if (!quiet) {
+				send(client, "Кэш пака повреждён — скачаю пак заново.");
+			}
+
+			String savedUrl = meta.url;
+
+			try {
+				cache.deleteServerCache(serverKey);
+			} catch (Exception e) {
+				ElinotpohueLogger.LOGGER.warn("Failed to wipe corrupt pack cache", e);
+			}
+
+			meta = new ServerPackCache.ServerPackMeta();
+			meta.url = savedUrl;
+		}
 
 		if (meta == null || meta.url == null || meta.url.isBlank()) {
 			if (!quiet) {
@@ -77,6 +98,7 @@ public final class PackUpdater {
 		String url = meta.url;
 		String baseSha1 = meta.baseSha1;
 		String latestSha1 = meta.latestSha1;
+		final ServerPackCache.ServerPackMeta fmeta = meta;
 
 		CompletableFuture.runAsync(() -> {
 			Path temp = null;
@@ -109,7 +131,7 @@ public final class PackUpdater {
 						seedVanillaCache(packetId, packetSha, source);
 					}
 
-					updateCheckTime(serverKey, sha, url, meta.basePackId, stalePacketSha ? packetSha : null);
+					updateCheckTime(serverKey, sha, url, fmeta.basePackId, stalePacketSha ? packetSha : null);
 
 					if (stalePacketSha) {
 						forceReload(client, serverKey, packetId, packetSha, url, sha);
@@ -385,6 +407,26 @@ public final class PackUpdater {
 			});
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.warn("Deferred pack apply failed for {}", serverKey, e);
+		}
+	}
+
+	/**
+	 * Manual one-click apply of a prefetched pack update, triggered from chat or
+	 * the settings button. Never runs during login — the user invokes it.
+	 */
+	public static void applyDeferredNow(MinecraftClient client, String serverKey) {
+		try {
+			ServerPackCache cache = new ServerPackCache();
+			ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
+
+			if (meta == null) {
+				send(client, "Нет кэшированного пака для этого сервера.");
+				return;
+			}
+
+			applyDeferred(client, serverKey, null, meta.packetSha1, meta.url);
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Manual pack apply failed for {}", serverKey, e);
 		}
 	}
 

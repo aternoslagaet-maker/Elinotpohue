@@ -13,11 +13,12 @@ import org.example.ronin.serverpackcache.relay.RelayState;
 import java.util.List;
 
 public class RelayScreen extends Screen {
-	private static final int LIST_Y = 118;
+	private static final int LIST_Y = 132;
 	private static final int ROW_HEIGHT = 24;
 
 	private final Screen parent;
 	private TextFieldWidget addressField;
+	private TextFieldWidget p2pField;
 
 	public RelayScreen(Screen parent) {
 		super(Text.literal("Elinotpohue — Реле инвентарей"));
@@ -77,6 +78,28 @@ public class RelayScreen extends Screen {
 				config.save();
 				rebuild();
 			}));
+
+		y += 24;
+
+		addDrawableChild(new SodiumButton(20, y, 120, 20, Text.literal("P2P-хостинг"), button -> {
+			ModConfig config = ModConfig.get();
+			config.relayAutoConnect = "";
+			config.save();
+			RelayManager.hostP2p(config.relayPort);
+			rebuild();
+		}));
+
+		p2pField = addDrawableChild(new TextFieldWidget(textRenderer, 150, y, 160, 18, Text.literal("код друга ip:порт")));
+		p2pField.setMaxLength(64);
+
+		addDrawableChild(new SodiumButton(316, y, 140, 20, Text.literal("Соединиться P2P"), button -> {
+			String code = p2pField.getText().trim();
+
+			if (!code.isEmpty()) {
+				RelayManager.connectP2p(code);
+				rebuild();
+			}
+		}));
 	}
 
 	private static String lanAddress() {
@@ -146,7 +169,7 @@ public class RelayScreen extends Screen {
 
 		if (players.isEmpty()) {
 			context.drawTextWithShadow(textRenderer,
-				"Никого нет. Один игрок жмёт «Хостить» и даёт свой IP, остальные вводят его и жмут «Подключиться».",
+				"Никого нет. Один жмёт «Хостить» (или «P2P-хостинг») и даёт свой IP/код, остальные вводят его и жмут «Подключиться».",
 				20, LIST_Y + 6, UiHelper.SODIUM_DIM);
 			context.drawTextWithShadow(textRenderer,
 				"Работает без мода на сервере: данные идут напрямую между клиентами. Подключайся только к своим.",
