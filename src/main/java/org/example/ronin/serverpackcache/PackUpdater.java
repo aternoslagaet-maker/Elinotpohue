@@ -245,12 +245,29 @@ public final class PackUpdater {
 			String packId = meta != null && meta.basePackId != null ? meta.basePackId : UUID.randomUUID().toString();
 
 			cache.storeVersion(serverKey, sha, url, packId, file);
+			Files.deleteIfExists(file);
+
+			applyStoredVersion(client, serverKey, sha, url);
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.error("Failed to apply updated server pack", e);
+			send(client, "Не удалось применить обновление пака: " + e.getMessage());
+		}
+	}
+
+	/**
+	 * Pushes an already stored version (prefetched earlier) through the vanilla
+	 * pipeline: promotes it to base, drops live packs and re-adds the pack, which
+	 * is then served from our cache instead of being downloaded.
+	 */
+	private static void applyStoredVersion(MinecraftClient client, String serverKey, String sha, String url) {
+		try {
+			ServerPackCache cache = new ServerPackCache();
+			ServerPackCache.ServerPackMeta meta = cache.readMeta(serverKey).orElse(null);
+			String packId = meta != null && meta.basePackId != null ? meta.basePackId : UUID.randomUUID().toString();
 
 			if (meta != null) {
 				meta.lastUpdateCheck = System.currentTimeMillis();
 			}
-
-			Files.deleteIfExists(file);
 
 			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
 
@@ -276,6 +293,98 @@ public final class PackUpdater {
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.error("Failed to apply updated server pack", e);
 			send(client, "Не удалось применить обновление пака: " + e.getMessage());
+		}
+	}
+
+	/**
+	 * Downloads the newest pack in the background (delta when possible) and only
+	 * stores it as a cached version, without touching the live pack. Used while
+	 * the player is still going through server-side login checks.
+	 */
+	public static void prefetchAsync(MinecraftClient client, String serverKey, String url, String packetSha) {
+		CompletableFuture.runAsync(() -> {
+			Path temp = null;
+
+			try {
+				ServerPackCache cache = new ServerPackCache();
+				Path versionFile = packetSha != null ? cache.versionsDir(serverKey).resolve(packetSha + ".zip") : null;
+
+				if (versionFile != null && Files.isRegularFile(versionFile)) {
+					return;
+				}
+
+				temp = Files.createTempFile("elinotpohue-pack", ".zip");
+
+				boolean delta = false;
+
+				try {
+					delta = DeltaDownloader.downloadDelta(url, cache.basePath(serverKey), temp);
+				} catch (Exception deltaError) {
+					ElinotpohueLogger.LOGGER.info("Delta prefetch unavailable, falling back to full download: {}",
+						deltaError.toString());
+				}
+
+				if (!delta) {
+					download(url, temp);
+				}
+
+				String sha = HashUtil.sha1Hex(temp);
+				String storedLatest = cache.readMeta(serverKey).map(meta -> meta.latestSha1).orElse(null);
+				Path stored = cache.versionsDir(serverKey).resolve(sha + ".zip");
+
+				if (Files.isRegularFile(stored) && sha.equalsIgnoreCase(storedLatest)) {
+					return;
+				}
+
+				String packId = cache.readMeta(serverKey).map(meta -> meta.basePackId).orElse(null);
+				cache.storeVersion(serverKey, sha, url, packId, temp);
+				ElinotpohueLogger.LOGGER.info("Prefetched server pack update for {}: sha={}", serverKey, sha);
+				send(client, "Обновление сервер-пака скачано в кэш (применю после входа).");
+			} catch (Exception e) {
+				ElinotpohueLogger.LOGGER.warn("Prefetch of server pack update failed", e);
+			} finally {
+				if (temp != null) {
+					try {
+						Files.deleteIfExists(temp);
+					} catch (Exception ignored) {
+					}
+				}
+			}
+		});
+	}
+
+	/**
+	 * Applies the version prepared by {@link #prefetchAsync} (or the freshest
+	 * stored one). Called some time after joining, once the login checks are
+	 * done, so the reload never interrupts the authentication stages.
+	 */
+	public static void applyDeferred(MinecraftClient client, String serverKey, UUID packetId, String packetSha, String url) {
+		try {
+			ServerPackCache cache = new ServerPackCache();
+			Path latest = cache.latestVersionPath(serverKey).orElse(null);
+			String baseSha = cache.readMeta(serverKey).map(meta -> meta.baseSha1).orElse(null);
+
+			if (latest == null || (baseSha != null && latest.getFileName().toString().equalsIgnoreCase(baseSha + ".zip"))) {
+				checkAsync(client, serverKey, false, true, packetId, packetSha);
+				return;
+			}
+
+			String name = latest.getFileName().toString();
+			String sha = name.substring(0, name.length() - 4);
+
+			MinecraftClient.getInstance().execute(() -> {
+				if (client.player == null || client.world == null) {
+					return;
+				}
+
+				applyStoredVersion(client, serverKey, sha, url);
+
+				if (packetId != null) {
+					seedVanillaCache(packetId, packetSha != null ? packetSha : sha, cache.basePath(serverKey));
+				}
+			});
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Deferred pack apply failed for {}", serverKey, e);
 		}
 	}
 

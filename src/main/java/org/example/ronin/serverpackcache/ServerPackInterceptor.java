@@ -160,18 +160,93 @@ public final class ServerPackInterceptor {
 			return false;
 		}
 
-		PackUpdater.checkAsync(client, serverKey, true, false, packet.id(), sha);
-
 		ElinotpohueLogger.LOGGER.info("New server pack version for {}: sha={} (base={}, latest={})", serverKey, sha, meta.baseSha1, meta.latestSha1);
 
+		if (ServerPackCacheState.isConfigurationActive()) {
+			applyCachedPackForLogin(serverKey, packet.id(), meta);
+			scheduleDeferredUpdate(serverKey, packet.id(), sha, url);
+			return true;
+		}
+
 		if (ModConfig.get().autoAcceptUpdates) {
-			ElinotpohueLogger.LOGGER.info("Auto-accept is on, letting vanilla download the update");
-			return false;
+			ElinotpohueLogger.LOGGER.info("Auto-accept is on; downloading the update with the fast delta downloader");
+			PackUpdater.checkAsync(client, serverKey, false, true, packet.id(), sha);
+			return true;
 		}
 
 		CachedPackManager.onIncomingPush(packet.id());
 		MinecraftClient.getInstance().execute(() -> showUpdateDialog(client, serverKey, packet.id(), sha, url));
 		return true;
+	}
+
+	/**
+	 * While the server still runs its login checks (cheat check, bot check,
+	 * password), a new pack version must neither be downloaded by vanilla nor
+	 * block the configuration phase: the server waits for the APPLIED status
+	 * before letting the player in. Serve the cached pack under the new packet
+	 * id and report it as applied immediately — the real update is prefetched
+	 * in the background and applied after joining.
+	 */
+	private static void applyCachedPackForLogin(String serverKey, UUID packetId, ServerPackCache.ServerPackMeta meta) {
+		try {
+			ServerResourcePackManager manager = CachedPackManager.currentManager();
+			Path local = localFileForSha(serverKey, meta.latestSha1 != null ? meta.latestSha1 : meta.baseSha1);
+
+			if (local == null) {
+				local = localFileForSha(serverKey, meta.baseSha1);
+			}
+
+			if (manager == null || local == null) {
+				return;
+			}
+
+			CachedPackManager.onIncomingPush(packetId);
+			addLocalPack(manager, packetId, local);
+			ServerPackStates.firePackChanged(manager);
+			ServerPackStates.reportAccepted(manager, packetId);
+			ServerPackStates.reportApplied(manager, packetId);
+			ElinotpohueLogger.LOGGER.info("Login-phase pack update postponed: cached pack {} reported as applied", local.getFileName());
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to postpone pack update during login", e);
+		}
+	}
+
+	private record DeferredUpdate(String serverKey, UUID packetId, String packetSha, String url) {
+	}
+
+	private static volatile DeferredUpdate deferredUpdate;
+
+	private static void scheduleDeferredUpdate(String serverKey, UUID packetId, String sha, String url) {
+		deferredUpdate = new DeferredUpdate(serverKey, packetId, sha, url);
+		PackUpdater.prefetchAsync(MinecraftClient.getInstance(), serverKey, url, sha);
+	}
+
+	/**
+	 * Called when the PLAY phase starts: schedules the deferred pack update so
+	 * the resource reload happens well after the login checks, not during them.
+	 */
+	public static void onPlayJoin(MinecraftClient client) {
+		DeferredUpdate pending = deferredUpdate;
+		deferredUpdate = null;
+
+		if (pending == null || !pending.serverKey().equals(ServerPackCacheState.currentServerKey())) {
+			return;
+		}
+
+		if (client.player != null) {
+			client.player.sendMessage(Text.literal(
+				"Новый сервер-пак скачается в фоне и применится через 45 секунд (не мешает входу)."), false);
+		}
+
+		java.util.concurrent.CompletableFuture.delayedExecutor(45, java.util.concurrent.TimeUnit.SECONDS)
+			.execute(() -> {
+				if (!pending.serverKey().equals(ServerPackCacheState.currentServerKey())) {
+					return;
+				}
+
+				PackUpdater.applyDeferred(MinecraftClient.getInstance(), pending.serverKey(),
+					pending.packetId(), pending.packetSha(), pending.url());
+			});
 	}
 
 	private static void showUpdateDialog(MinecraftClient client, String serverKey, UUID packId, String sha, String url) {
@@ -186,7 +261,7 @@ public final class ServerPackInterceptor {
 						client.player.sendMessage(Text.literal("Скачивание обновления серверного пака..."), false);
 					}
 
-					letVanillaDownload(client, packId, url, sha);
+					PackUpdater.checkAsync(client, serverKey, false, true, packId, sha);
 				} else {
 					ElinotpohueLogger.LOGGER.info("User declined server pack update {} for {}", sha.substring(0, 8), serverKey);
 					declinePack(client, packId);
@@ -204,31 +279,6 @@ public final class ServerPackInterceptor {
 		client.setScreen(screen);
 	}
 
-	/**
-	 * Continues exactly like vanilla's own pack prompt on "Yes": accept, then let
-	 * the vanilla pipeline download and apply the pack. No custom HTTP client, no
-	 * manual status packets, so the vanilla state machine stays consistent.
-	 */
-	private static void letVanillaDownload(MinecraftClient client, UUID packId, String url, String sha) {
-		try {
-			ServerResourcePackLoader loader = client.getServerResourcePackProvider();
-
-			if (loader == null) {
-				return;
-			}
-
-			loader.acceptAll();
-			loader.addResourcePack(packId, new URL(url), sha.toLowerCase(Locale.ROOT));
-		} catch (Exception e) {
-			ElinotpohueLogger.LOGGER.error("Failed to start vanilla download of server pack update", e);
-		}
-	}
-
-	/**
-	 * Declining only reports DECLINED to the server, like vanilla does. The
-	 * previously cached packs simply stay as they are; nothing is reloaded and
-	 * nothing is downloaded.
-	 */
 	private static void declinePack(MinecraftClient client, UUID packId) {
 		try {
 			ServerResourcePackManager manager = CachedPackManager.currentManager();

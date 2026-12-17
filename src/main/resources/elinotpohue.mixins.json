@@ -29,7 +29,8 @@
 		"PersistentProjectileAccessor",
 		"PlayerArmorLabelMixin",
 		"ResourcePackManagerMixin",
-		"ResourcePackManagerAccessor"
+		"ResourcePackManagerAccessor",
+		"ControlsListWidgetMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

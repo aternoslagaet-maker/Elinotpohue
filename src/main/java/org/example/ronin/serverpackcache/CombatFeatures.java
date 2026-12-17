@@ -105,13 +105,17 @@ public final class CombatFeatures {
 	}
 
 	public static int glowColor(Entity entity) {
+		if (org.example.ronin.serverpackcache.Stealth.active()) {
+			return 0;
+		}
+
 		return enemyGlowColor(entity) | droppedItemGlowColor(entity);
 	}
 
 	public static void onEntityAdded(Entity entity) {
 		ModConfig config = ModConfig.get();
 
-		if (!config.tntPlacementNotify) {
+		if (!config.tntPlacementNotify || org.example.ronin.serverpackcache.Stealth.active()) {
 			return;
 		}
 
@@ -153,7 +157,7 @@ public final class CombatFeatures {
 	public static void onBlockUpdate(BlockPos pos, BlockState state) {
 		ModConfig config = ModConfig.get();
 
-		if (!config.tntPlacementNotify || config.notifyBlocks.isEmpty()) {
+		if (!config.tntPlacementNotify || config.notifyBlocks.isEmpty() || org.example.ronin.serverpackcache.Stealth.active()) {
 			return;
 		}
 

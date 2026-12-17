@@ -35,7 +35,17 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	protected void init() {
+		boolean stealth = org.example.ronin.serverpackcache.Stealth.active();
+
+		if (stealth && tab != 0) {
+			tab = 0;
+		}
+
 		for (int i = 0; i < TABS.length; i++) {
+			if (stealth && i != 0) {
+				continue;
+			}
+
 			final int index = i;
 			addDrawableChild(new SodiumButton(TABS_X, LIST_Y + i * 26, TABS_W - 10, 22, Text.literal((tab == i ? "▶ " : "") + TABS[i]), button -> {
 				tab = index;
@@ -143,6 +153,12 @@ public class SettingsScreen extends Screen {
 				if (client != null && client.world != null) {
 					client.reloadResources();
 				}
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Скрытный режим: " + (ModConfig.get().stealthMode ? "ВКЛ" : "выкл")), button -> {
+				ModConfig.get().stealthMode = !ModConfig.get().stealthMode;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Скрытный режим: " + (ModConfig.get().stealthMode ? "ВКЛ" : "выкл")));
 			}));
 		} else if (tab == 1) {
 			y = addCycler(y, contentWidth, colWidth, "Подсветка врагов: ", 3, () -> ModConfig.get().enemyGlowMode, value -> ModConfig.get().enemyGlowMode = value, ENEMY_GLOW_NAMES);

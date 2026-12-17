@@ -38,7 +38,7 @@ public final class TrajectoryRenderer {
 	public static void render(WorldRenderContext context) {
 		ModConfig config = ModConfig.get();
 
-		if (config.trajectoryMode == 0) {
+		if (config.trajectoryMode == 0 || org.example.ronin.serverpackcache.Stealth.active()) {
 			return;
 		}
 

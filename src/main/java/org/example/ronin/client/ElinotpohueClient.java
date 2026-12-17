@@ -49,6 +49,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 	private static KeyBinding glowAllKey;
 	private static KeyBinding relayKey;
 	private static KeyBinding markerDropKey;
+	private static KeyBinding stealthKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -77,6 +78,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 		glowAllKey = registerKey("key.elinotpohue.glowall", GLFW.GLFW_KEY_UNKNOWN);
 		relayKey = registerKey("key.elinotpohue.relay", GLFW.GLFW_KEY_UNKNOWN);
 		markerDropKey = registerKey("key.elinotpohue.markerdrop", GLFW.GLFW_KEY_UNKNOWN);
+		stealthKey = registerKey("key.elinotpohue.stealth", GLFW.GLFW_KEY_UNKNOWN);
 
 		applySavedKeyBinds();
 
@@ -86,6 +88,10 @@ public class ElinotpohueClient implements ClientModInitializer {
 		PvpPredictor.exportTemplate();
 
 		net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((context, tickCounter) -> {
+			if (org.example.ronin.serverpackcache.Stealth.active()) {
+				return;
+			}
+
 			LegsHud.render(context, PvpPredictorHud.render(context));
 			org.example.ronin.serverpackcache.Markers.renderHud(context, clientHeight());
 		});
@@ -164,9 +170,13 @@ public class ElinotpohueClient implements ClientModInitializer {
 			}
 
 			while (markerDropKey.wasPressed()) {
-				if (client.player != null) {
+				if (client.player != null && !org.example.ronin.serverpackcache.Stealth.active()) {
 					org.example.ronin.serverpackcache.Markers.addHere(client, null);
 				}
+			}
+
+			while (stealthKey.wasPressed()) {
+				org.example.ronin.serverpackcache.Stealth.toggle(client);
 			}
 		});
 

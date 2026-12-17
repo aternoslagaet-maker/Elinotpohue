@@ -30,6 +30,11 @@ public final class ItemSizes {
 
 	public static double droppedScale(ItemStack stack) {
 		ModConfig config = ModConfig.get();
+
+		if (org.example.ronin.serverpackcache.Stealth.active()) {
+			return 1.0;
+		}
+
 		Double individual = lookup(stack, config.droppedItemScales);
 
 		if (individual != null) {
@@ -48,7 +53,7 @@ public final class ItemSizes {
 	}
 
 	public static float heldScale(ItemStack stack) {
-		if (stack.isEmpty()) {
+		if (stack.isEmpty() || org.example.ronin.serverpackcache.Stealth.active()) {
 			return 1.0F;
 		}
 

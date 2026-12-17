@@ -20,7 +20,7 @@ public class TntEntityRendererMixin {
 		at = @At("TAIL")
 	)
 	private void elinotpohue$fuseTimer(TntEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera, CallbackInfo ci) {
-		if (!ModConfig.get().tntTimerEnabled) {
+		if (!ModConfig.get().tntTimerEnabled || org.example.ronin.serverpackcache.Stealth.active()) {
 			return;
 		}
 

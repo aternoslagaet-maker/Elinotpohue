@@ -37,6 +37,14 @@ public final class XpRepair {
 	}
 
 	public static void tick(MinecraftClient client, int pressCount) {
+		if (org.example.ronin.serverpackcache.Stealth.active()) {
+			if (active) {
+				setActive(client, false);
+			}
+
+			return;
+		}
+
 		for (int i = 0; i < pressCount; i++) {
 			setActive(client, !active);
 		}

@@ -32,6 +32,11 @@ public final class ServerPackCacheState {
 		return configurationActive || playActive;
 	}
 
+	/** True while the connection is still in the CONFIGURATION phase (login flow). */
+	public static boolean isConfigurationActive() {
+		return configurationActive && !playActive;
+	}
+
 	public static String keyFor(ServerInfo entry) {
 		if (entry != null && entry.address != null && !entry.address.isBlank()) {
 			return HashUtil.sha1Hex(entry.address);
@@ -69,6 +74,7 @@ public final class ServerPackCacheState {
 			configurationActive = false;
 			playActive = true;
 			currentServerKey = keyFor(client);
+			ServerPackInterceptor.onPlayJoin(client);
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			playActive = false;

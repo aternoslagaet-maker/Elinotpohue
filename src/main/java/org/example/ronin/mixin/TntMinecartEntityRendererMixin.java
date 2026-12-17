@@ -24,7 +24,8 @@ public class TntMinecartEntityRendererMixin {
 	private void elinotpohue$fuseTimer(MinecartEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera, CallbackInfo ci) {
 		ModConfig config = ModConfig.get();
 
-		if (!config.tntTimerEnabled || !(state instanceof TntMinecartEntityRenderState tnt) || tnt.fuseTicks < 0.0F) {
+		if (!config.tntTimerEnabled || org.example.ronin.serverpackcache.Stealth.active()
+			|| !(state instanceof TntMinecartEntityRenderState tnt) || tnt.fuseTicks < 0.0F) {
 			return;
 		}
 

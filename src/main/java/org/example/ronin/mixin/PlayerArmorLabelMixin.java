@@ -46,7 +46,8 @@ public class PlayerArmorLabelMixin {
 	) {
 		ModConfig config = ModConfig.get();
 
-		if (!config.armorPreviewEnabled || state.invisible || !(state instanceof PlayerEntityRenderState)) {
+		if (!config.armorPreviewEnabled || state.invisible || !(state instanceof PlayerEntityRenderState)
+			|| org.example.ronin.serverpackcache.Stealth.active()) {
 			return;
 		}
 

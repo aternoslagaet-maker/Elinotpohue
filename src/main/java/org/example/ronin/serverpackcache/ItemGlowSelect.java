@@ -18,6 +18,10 @@ public final class ItemGlowSelect {
 	 * the vanilla one still matches only itself.
 	 */
 	public static void pick(MinecraftClient client) {
+		if (org.example.ronin.serverpackcache.Stealth.active()) {
+			return;
+		}
+
 		if (client.player == null || client.world == null) {
 			return;
 		}
