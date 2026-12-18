@@ -191,6 +191,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 		});
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> {
+			org.example.ronin.serverpackcache.ItemSpoof.onWorldJoin();
 			ModConfig config = ModConfig.get();
 
 			if (config.relayAutoHost) {

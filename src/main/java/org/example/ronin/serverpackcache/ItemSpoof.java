@@ -170,19 +170,35 @@ public final class ItemSpoof {
 		}
 
 		for (int i = 0; i < client.player.getInventory().size(); i++) {
-			ItemStack stack = client.player.getInventory().getStack(i);
-
-			if (stack == null || stack.isEmpty()
-				|| stack.getItem() != template.getItem()
-				|| ItemStack.areItemsAndComponentsEqual(stack, template)) {
-				continue;
-			}
-
-			try {
-				stack.applyComponentsFrom(template.getComponents());
-			} catch (Exception ignored) {
-			}
+			applyIfWrong(client, template, client.player.getInventory().getStack(i));
 		}
+
+		applyIfWrong(client, template, client.player.currentScreenHandler.getCursorStack());
+	}
+
+	/**
+	 * The client wipes locally applied components whenever the server resends
+	 * the stack (moves, pickups, drops, screen clicks), so every tick we put
+	 * the remembered components back. While a stack is being dragged it lives
+	 * in the screen handler cursor, not the inventory, so cover that too.
+	 */
+	private static void applyIfWrong(MinecraftClient client, ItemStack template, ItemStack stack) {
+		if (stack == null || stack.isEmpty()
+			|| stack.getItem() != template.getItem()
+			|| ItemStack.areItemsAndComponentsEqual(stack, template)) {
+			return;
+		}
+
+		try {
+			stack.applyComponentsFrom(template.getComponents());
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to re-apply spoof components to {}", stack.getItem(), e);
+		}
+	}
+
+	/** Allows the sample to be re-parsed after (re)joining a world. */
+	public static void onWorldJoin() {
+		restored = false;
 	}
 
 	public static String boundItem(MinecraftClient client) {
