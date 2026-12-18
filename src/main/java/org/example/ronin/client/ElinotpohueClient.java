@@ -95,7 +95,9 @@ public class ElinotpohueClient implements ClientModInitializer {
 				return;
 			}
 
-			LegsHud.render(context, PvpPredictorHud.render(context));
+			int hudY = PvpPredictorHud.render(context);
+			hudY = LegsHud.render(context, hudY);
+			org.example.ronin.serverpackcache.FriendsInvHud.render(context, hudY);
 			org.example.ronin.serverpackcache.Markers.renderHud(context, clientHeight());
 		});
 

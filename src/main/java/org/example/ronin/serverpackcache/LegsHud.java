@@ -19,18 +19,18 @@ public final class LegsHud {
 	private static final int CELL = 18;
 	private static final int PAD = 2;
 
-	public static void render(DrawContext context, int startY) {
+	public static int render(DrawContext context, int startY) {
 		MinecraftClient client = MinecraftClient.getInstance();
 
 		if (client.player == null || client.options.hudHidden) {
-			return;
+			return startY;
 		}
 
 		ModConfig config = ModConfig.get();
 		java.util.List<String> pinned = config.pinnedLegs;
 
 		if (pinned == null || pinned.isEmpty()) {
-			return;
+			return startY;
 		}
 
 		float scale = (float) Math.max(0.25, config.hubScale);
@@ -79,6 +79,8 @@ public final class LegsHud {
 
 			y += (int) Math.ceil((size + 4) * scale);
 		}
+
+		return y;
 	}
 
 	private static void renderTextFallback(DrawContext context, MinecraftClient client, String name, int x, int y, int bgAlpha) {

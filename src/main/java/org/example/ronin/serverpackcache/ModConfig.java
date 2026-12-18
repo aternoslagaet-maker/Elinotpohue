@@ -89,6 +89,11 @@ public class ModConfig {
 	public double hubBgAlpha = 0.55;
 	public double hubCellAlpha = 0.55;
 
+	public boolean friendsInvHub = true;
+	public double friendsInvOpacity = 0.6;
+	public double friendsInvScale = 1.0;
+	public boolean friendsInvStats = false;
+
 	public static ModConfig get() {
 		if (instance == null) {
 			instance = load();

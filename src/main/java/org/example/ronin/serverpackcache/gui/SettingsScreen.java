@@ -190,8 +190,9 @@ public class SettingsScreen extends Screen {
 			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Реле инвентарей..."), button -> {
 				client.setScreen(new RelayScreen(this));
 			}));
+			y += 26;
 
-			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Клавиши мода..."), button -> {
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Клавиши мода..."), button -> {
 				client.setScreen(new KeysScreen(this));
 			}));
 			y += 26;

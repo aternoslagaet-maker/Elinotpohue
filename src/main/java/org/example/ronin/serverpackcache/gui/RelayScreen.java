@@ -13,7 +13,7 @@ import org.example.ronin.serverpackcache.relay.RelayState;
 import java.util.List;
 
 public class RelayScreen extends Screen {
-	private static final int LIST_Y = 132;
+	private static final int LIST_Y = 160;
 	private static final int ROW_HEIGHT = 24;
 
 	private final Screen parent;
@@ -99,6 +99,36 @@ public class RelayScreen extends Screen {
 				RelayManager.connectP2p(code);
 				rebuild();
 			}
+		}));
+
+		y += 26;
+
+		addDrawableChild(new SodiumButton(20, y, 150, 20, Text.literal("Хаб инвентарей: " + UiHelper.onOff(ModConfig.get().friendsInvHub)), button -> {
+			ModConfig config = ModConfig.get();
+			config.friendsInvHub = !config.friendsInvHub;
+			config.save();
+			button.setMessage(Text.literal("Хаб инвентарей: " + UiHelper.onOff(config.friendsInvHub)));
+		}));
+
+		addDrawableChild(new SodiumButton(178, y, 120, 20, Text.literal(String.format("Прозрачность: %d%%", Math.round(ModConfig.get().friendsInvOpacity * 100))), button -> {
+			ModConfig config = ModConfig.get();
+			config.friendsInvOpacity = org.example.ronin.serverpackcache.FriendsInvHud.nextOpacity(config.friendsInvOpacity);
+			config.save();
+			button.setMessage(Text.literal(String.format("Прозрачность: %d%%", Math.round(config.friendsInvOpacity * 100))));
+		}));
+
+		addDrawableChild(new SodiumButton(306, y, 100, 20, Text.literal(String.format("Размер: x %.2f", ModConfig.get().friendsInvScale)), button -> {
+			ModConfig config = ModConfig.get();
+			config.friendsInvScale = org.example.ronin.serverpackcache.FriendsInvHud.nextScale(config.friendsInvScale);
+			config.save();
+			button.setMessage(Text.literal(String.format("Размер: x %.2f", config.friendsInvScale)));
+		}));
+
+		addDrawableChild(new SodiumButton(414, y, 160, 20, Text.literal("Хп/голод/уровень: " + UiHelper.onOff(ModConfig.get().friendsInvStats)), button -> {
+			ModConfig config = ModConfig.get();
+			config.friendsInvStats = !config.friendsInvStats;
+			config.save();
+			button.setMessage(Text.literal("Хп/голод/уровень: " + UiHelper.onOff(config.friendsInvStats)));
 		}));
 	}
 

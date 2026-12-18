@@ -34,12 +34,15 @@
 - Кэш серверного РП: `ServerPackCache`, `PackUpdater`, `CachedPackManager`; кэш-hit логируется как «CACHE HIT: serving pack …». Ручная проверка обновления сбрасывает кэш-байпас (cache busting); битый кэш чинится при ручной проверке.
 - Проверка целостности РП: PNG валидируются (bad PNG → перекачка/починка кэша), не только версия/хэш.
 - Размеры предметов: `ItemSizes`; ключи `R|fp`, `L|fp` — рука-специфичные; **простые ключи применяются только к основной руке** (размер правой руки не течёт в левую).
-- Перетаскивание руки (новое): `ModConfig.heldItemOffsets` (Map<String, List<Double>> x,y,z), `ItemSizes.heldOffset()`, применяется в `HeldItemRendererMixin` ТОЛЬКО при `renderMode.isFirstPerson()`; UI — тумблер «Перетаскивание» в `SizeScreen` + `mouseDragged(Click, deltaX, deltaY)` (X зеркалится для `L|`).
-- Thread API: `PackUpdater.send()` оборачивает `sendMessage` в `mc.execute()` — НЕ звать рендер-системы с ForkJoinPool (краш «Rendersystem called from wrong thread»).
+- Перетаскивание руки: `ModConfig.heldItemOffsets` (Map<String, List<Double>> x,y,z), `ItemSizes.heldOffset()`, применяется в `HeldItemRendererMixin` ТОЛЬКО при `renderMode.isFirstPerson()`; UI — тумблер «Перетаскивание» в `SizeScreen` + `mouseDragged(Click, deltaX, deltaY)` (X зеркалится для `L|`).
+- Хаб инвентарей друзей: `FriendsInvHud` (авто-обновление из RelayState, без команд), настройки в `RelayScreen` («Реле инвентарей...»): friendsInvHub / friendsInvOpacity / friendsInvScale / friendsInvStats (строка хп/голод/уровень — по умолчанию выкл; 3D-модель не рисуется). Рисуется в цепочке HUD под хабом легов (LegsHud.render теперь возвращает nextY).
+- Реле: RelayState.inv — 0-8 хотбар, 9-35 основной, 36-39 броня, 40 вторая рука; echest 27. STALE_MS 15с.
+- Thread API: `PackUpdater.send()` оборачивает `sendMessage` в `mc.execute()` — НЕ звать рендер-системы с ForkJoinPool (краш «Rendersystem called from wrong thread»). send() package-visible.
 - Экраны: `mouseClicked(Click click, boolean doubled)`, `mouseDragged(Click click, double deltaX, double deltaY)` (1.21.11).
 - Скин-чейнджер: по UUID, локально (не через РП). 3D-превью редактора связано с ним.
 - Миксины: `src/main/resources/elinotpohue.mixins.json`.
 - Мод-ид: `elinotpohue`, entrypoints `org.example.ronin.ElinotpohueMod` / `client.ElinotpohueClient`.
+- Player Relay: исходники /tmp/player-relay (HintSystem/Player-Relay), фикс краша в PaperDollRenderer.tick (try/catch NPE); пересборка: `cd /tmp/player-relay && chmod +x gradlew && ./gradlew -q build --no-daemon`, затем modmenu-parent патч и копия jar в META-INF/jars/.
 
 ## Известный шум в логах (НЕ чинить, уже объяснено)
 - `Ignoring player info update for unknown player` (UPDATE_GAME_MODE/DISPLAY_NAME) — сервер присылает обновления по игрокам вне tab-list (P2P/кеш сессии); это варны ванильного клиента, не ошибка мода.
@@ -48,7 +51,9 @@
 
 ## Уроки (не повторять)
 - **AWT/Swing в Minecraft headless**: `JFileChooser`/`FileDialog`/`Desktop` бросают `java.awt.HeadlessException` → «Ошибка сохранения: java.awt.HeadlessException». Файловые диалоги нельзя использовать; импорт/экспорт PNG делает через поле имени файла в UI + папка `.minecraft/elinotpohue/png` (EditorCanvasScreen.pngField, pngFolder()).
-- Nested jar (Player Relay) виден в Mod Menu как отдельный мод — по умолчанию это норма; сгруппирован под Elinotpohue через `"custom": {"modmenu": {"parent": "elinotpohue"}}` в fabric.mod.json ВНУТРИ вложенного jar (правится zip-ом в src/main/resources/META-INF/jars/).
+- Nested jar (Player Relay) виден в Mod Menu как отдельный мод — по умолчанию это норма; сгруппирован под Elinotpohue через `"custom": {"modmenu": {"parent": "elinotpohue"}}` в fabric.mod.json ВНУТРИ вложенного jar (правится zip-ом в src/main/resources/META-INF/jars/). При ПЕРЕСБОРКЕ player-relay патч modmenu-parent надо накладывать заново (см. /tmp/player-relay, git-патч не сохраняется).
+- **SodiumButton-дубли на одних координатах**: в SettingsScreen «Реле инвентарей...» и «Клавиши мода...» стояли на одной точке — клик уходил в первую кнопку. Всегда проверять, что координаты кнопок не пересекаются.
+- **FakePlayer (paper doll) краш**: поза SITTING → isPassenger()==true без vehicle → ванильный Entity.baseTick (1.21.11) зовёт getVehicle().isRemoved() → NPE. В PaperDollRenderer.tick (player-relay) tick() обёрнут в try/catch NPE.
 - Диагностика РП на входе: applyCachedPackForLogin пишет в чат «Применяю серверный пак из кэша (...)» или ошибку; при blockServerPacks=true ручная проверка предупреждает в чат. Если «пак не прогружается» — запросить latest.log у пользователя.
 
 ## История фиксов (кратко)
