@@ -25,7 +25,7 @@ public class SettingsScreen extends Screen {
 	private int scrollOffset = 0;
 	private int listHeight;
 	private int tab = 0;
-	private static final String[] TABS = {"Сервер-паки", "Бой и мир", "Частицы"};
+	private static final String[] TABS = {"Паки", "Бой и мир", "Частицы", "Разное"};
 
 	public SettingsScreen(Screen parent) {
 		super(Text.literal("Elinotpohue — Настройки"));
@@ -55,85 +55,6 @@ public class SettingsScreen extends Screen {
 		int y = tab == 0 ? 112 : LIST_Y;
 
 		if (tab == 0) {
-			addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
-			addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> {
-			try {
-				ModConfig.get().overlayEnabled = value;
-				String key = currentServerKey();
-
-				if (value && key != null) {
-					try {
-						var base = cache.basePath(key);
-						var latest = cache.latestVersionPath(key);
-
-						if (java.nio.file.Files.isRegularFile(base) && latest.isPresent()) {
-							cache.rebuildOverlay(key,
-								org.example.ronin.serverpackcache.OverlayBuilder.changedPaths(base, latest.get()));
-
-							if (client != null && client.player != null) {
-								client.player.sendMessage(Text.literal("Дельта-оверлей собран (" + latest.get().getFileName() + ")."), false);
-							}
-						} else if (client != null && client.player != null) {
-							client.player.sendMessage(Text.literal("Нет базовой или последней версии пака в кэше — оверлей не собрать."), false);
-						}
-					} catch (Exception e) {
-						org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild delta overlay for {}", key, e);
-					}
-				}
-
-				var manager = org.example.ronin.serverpackcache.CachedPackManager.currentManager();
-
-				if (manager != null) {
-					org.example.ronin.serverpackcache.ServerPackInterceptor.ensureOverlays(manager);
-					org.example.ronin.serverpackcache.ServerPackStates.firePackChanged(manager);
-				}
-
-				if (client != null) {
-					client.reloadResources();
-				}
-			} catch (Exception e) {
-				org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to toggle delta overlay", e);
-			}
-			}, () -> ModConfig.get().overlayEnabled);
-			y += 26;
-			addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
-			addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);
-			y += 26;
-
-			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Предпросмотр обновления"), button -> {
-				String key = currentServerKey();
-
-				if (key != null && cache.loadDiffManifest(key).isPresent()) {
-					String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
-					client.setScreen(new DiffScreen(this, client, key, packId != null ? java.util.UUID.fromString(packId) : java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
-				} else if (client.player != null) {
-					client.player.sendMessage(Text.literal("Нет сохранённого diff для выбранного сервера."), false);
-				}
-			}));
-
-			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks), button -> {
-				ModConfig.get().blockServerPacks = !ModConfig.get().blockServerPacks;
-				ModConfig.get().save();
-				button.setMessage(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks));
-
-				if (!ModConfig.get().blockServerPacks) {
-					org.example.ronin.serverpackcache.CachedPackManager.resetDeclinedNow();
-				}
-
-				if (ModConfig.get().blockServerPacks) {
-					var loader = client.getServerResourcePackProvider();
-
-					if (loader != null) {
-						org.example.ronin.serverpackcache.CachedPackManager.removeAllInternal(loader);
-					}
-
-					if (client.player != null) {
-						client.player.sendMessage(Text.literal("Серверные паки запрещены: загрузка и обновление отключены."), false);
-					}
-				}
-			}));
-			y += 26;
-
 			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Проверить обновление пака"), button -> {
 				String key = currentServerKey();
 
@@ -154,65 +75,6 @@ public class SettingsScreen extends Screen {
 				} else if (client.player != null) {
 					client.player.sendMessage(Text.literal("Нет выбранного сервера."), false);
 				}
-			}));
-			y += 26;
-
-			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Очистить кэш выбранного"), button -> {
-				String key = currentServerKey();
-
-				if (key != null) {
-					String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
-					org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(packId);
-
-					try {
-						cache.deleteServerCache(key);
-					} catch (Exception e) {
-						org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to clear cache for {}", key, e);
-					}
-
-					servers = cache.listServers();
-					selected = -1;
-				}
-			}));
-
-			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Леги..."), button -> {
-				client.setScreen(new LegsScreen(this));
-			}));
-			y += 26;
-
-			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Хаб лег..."), button -> {
-				client.setScreen(new HubConfigScreen(this));
-			}));
-
-			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Реле инвентарей..."), button -> {
-				client.setScreen(new RelayScreen(this));
-			}));
-			y += 26;
-
-			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Клавиши мода..."), button -> {
-				client.setScreen(new KeysScreen(this));
-			}));
-			y += 26;
-
-			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")), button -> {
-				ModConfig.get().serverPackBottom = !ModConfig.get().serverPackBottom;
-				ModConfig.get().save();
-				button.setMessage(Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")));
-
-				if (client != null && client.world != null) {
-					client.reloadResources();
-				}
-			}));
-
-			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Скрытный режим: " + (ModConfig.get().stealthMode ? "ВКЛ" : "выкл")), button -> {
-				ModConfig.get().stealthMode = !ModConfig.get().stealthMode;
-				ModConfig.get().save();
-				button.setMessage(Text.literal("Скрытный режим: " + (ModConfig.get().stealthMode ? "ВКЛ" : "выкл")));
-			}));
-			y += 26;
-
-			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Редактор текстур..."), button -> {
-				client.setScreen(new EditorListScreen(this, currentServerKey()));
 			}));
 		} else if (tab == 1) {
 			y = addToggle(y, contentWidth, colWidth, "Авто-рыбалка: ", value -> ModConfig.get().autoFishing = value, () -> ModConfig.get().autoFishing);
@@ -323,7 +185,7 @@ public class SettingsScreen extends Screen {
 				button.setMessage(Text.literal("Звук ТНТ: " + org.example.ronin.serverpackcache.TntAlert.SOUND_NAMES[Math.floorMod(ModConfig.get().tntAlertSound, org.example.ronin.serverpackcache.TntAlert.SOUND_NAMES.length)]));
 			}));
 			y += 52;
-		} else {
+		} else if (tab == 2) {
 			y = addToggle(y, contentWidth, colWidth, "Частицы: ", value -> ModConfig.get().particlesOff = !value, () -> !ModConfig.get().particlesOff);
 
 			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Плотность частиц: " + ModConfig.get().particleDensityPercent + "%"), button -> {
@@ -334,6 +196,143 @@ public class SettingsScreen extends Screen {
 
 			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Фильтр частиц..."), button -> {
 				client.setScreen(new ParticleScreen(this));
+			}));
+		} else {
+			y = LIST_Y;
+			addToggle(y, contentWidth, colWidth, "Авто-обновления: ", value -> ModConfig.get().autoAcceptUpdates = value, () -> ModConfig.get().autoAcceptUpdates);
+			addToggle(y, contentWidth, colWidth, "Дельта-оверлей: ", value -> {
+			try {
+				ModConfig.get().overlayEnabled = value;
+				String key = currentServerKey();
+
+				if (value && key != null) {
+					try {
+						var base = cache.basePath(key);
+						var latest = cache.latestVersionPath(key);
+
+						if (java.nio.file.Files.isRegularFile(base) && latest.isPresent()) {
+							cache.rebuildOverlay(key,
+								org.example.ronin.serverpackcache.OverlayBuilder.changedPaths(base, latest.get()));
+
+							if (client != null && client.player != null) {
+								client.player.sendMessage(Text.literal("Дельта-оверлей собран (" + latest.get().getFileName() + ")."), false);
+							}
+						} else if (client != null && client.player != null) {
+							client.player.sendMessage(Text.literal("Нет базовой или последней версии пака в кэше — оверлей не собрать."), false);
+						}
+					} catch (Exception e) {
+						org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to rebuild delta overlay for {}", key, e);
+					}
+				}
+
+				var manager = org.example.ronin.serverpackcache.CachedPackManager.currentManager();
+
+				if (manager != null) {
+					org.example.ronin.serverpackcache.ServerPackInterceptor.ensureOverlays(manager);
+					org.example.ronin.serverpackcache.ServerPackStates.firePackChanged(manager);
+				}
+
+				if (client != null) {
+					client.reloadResources();
+				}
+			} catch (Exception e) {
+				org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to toggle delta overlay", e);
+			}
+			}, () -> ModConfig.get().overlayEnabled);
+			y += 26;
+			addToggle(y, contentWidth, colWidth, "Предпросмотр: ", value -> ModConfig.get().showPreviewBeforeApply = value, () -> ModConfig.get().showPreviewBeforeApply);
+			addToggle(y, contentWidth, colWidth, "Частицы поверх запрета: ", value -> ModConfig.get().forceCustomItemParticles = value, () -> ModConfig.get().forceCustomItemParticles);
+			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Предпросмотр обновления"), button -> {
+				String key = currentServerKey();
+
+				if (key != null && cache.loadDiffManifest(key).isPresent()) {
+					String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
+					client.setScreen(new DiffScreen(this, client, key, packId != null ? java.util.UUID.fromString(packId) : java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+				} else if (client.player != null) {
+					client.player.sendMessage(Text.literal("Нет сохранённого diff для выбранного сервера."), false);
+				}
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks), button -> {
+				ModConfig.get().blockServerPacks = !ModConfig.get().blockServerPacks;
+				ModConfig.get().save();
+				button.setMessage(toggleLabel("Запретить серверные паки: ", ModConfig.get().blockServerPacks));
+
+				if (!ModConfig.get().blockServerPacks) {
+					org.example.ronin.serverpackcache.CachedPackManager.resetDeclinedNow();
+				}
+
+				if (ModConfig.get().blockServerPacks) {
+					var loader = client.getServerResourcePackProvider();
+
+					if (loader != null) {
+						org.example.ronin.serverpackcache.CachedPackManager.removeAllInternal(loader);
+					}
+
+					if (client.player != null) {
+						client.player.sendMessage(Text.literal("Серверные паки запрещены: загрузка и обновление отключены."), false);
+					}
+				}
+			}));
+			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Очистить кэш выбранного"), button -> {
+				String key = currentServerKey();
+
+				if (key != null) {
+					String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
+					org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(packId);
+
+					try {
+						cache.deleteServerCache(key);
+					} catch (Exception e) {
+						org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to clear cache for {}", key, e);
+					}
+
+					servers = cache.listServers();
+					selected = -1;
+				}
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")), button -> {
+				ModConfig.get().serverPackBottom = !ModConfig.get().serverPackBottom;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")));
+
+				if (client != null && client.world != null) {
+					client.reloadResources();
+				}
+			}));
+			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Леги..."), button -> {
+				client.setScreen(new LegsScreen(this));
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Хаб лег..."), button -> {
+				client.setScreen(new HubConfigScreen(this));
+			}));
+			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Реле инвентарей..."), button -> {
+				client.setScreen(new RelayScreen(this));
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Клавиши мода..."), button -> {
+				client.setScreen(new KeysScreen(this));
+			}));
+			y += 26;
+
+			addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Редактор текстур..."), button -> {
+				client.setScreen(new EditorListScreen(this, currentServerKey()));
+			}));
+
+			addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Скрытный режим: " + (ModConfig.get().stealthMode ? "ВКЛ" : "выкл")), button -> {
+				ModConfig.get().stealthMode = !ModConfig.get().stealthMode;
+				ModConfig.get().save();
+				button.setMessage(Text.literal("Скрытный режим: " + (ModConfig.get().stealthMode ? "ВКЛ" : "выкл")));
 			}));
 		}
 
