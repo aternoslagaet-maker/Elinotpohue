@@ -187,6 +187,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 			}
 
 			org.example.ronin.serverpackcache.relay.RelayBridge.tick(client);
+			org.example.ronin.serverpackcache.ItemSpoof.tick(client);
 		});
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> {

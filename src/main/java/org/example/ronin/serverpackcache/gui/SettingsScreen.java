@@ -343,8 +343,8 @@ public class SettingsScreen extends Screen {
 	}
 
 	/**
-	 * Stealth mode exposes only the pack-check/apply controls: everything else
-	 * (tabs, toggles, feature screens) stays hidden while it is active.
+	 * Stealth mode exposes only the pack check/apply controls and the switch
+	 * to leave stealth: everything else stays hidden while it is active.
 	 */
 	private void initStealth() {
 		int contentWidth = width - CONTENT_X - 20;
@@ -374,36 +374,7 @@ public class SettingsScreen extends Screen {
 		}));
 		y += 26;
 
-		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Очистить кэш выбранного"), button -> {
-			String key = currentServerKey();
-
-			if (key != null) {
-				String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
-				org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(packId);
-
-				try {
-					cache.deleteServerCache(key);
-				} catch (Exception e) {
-					org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to clear cache for {}", key, e);
-				}
-
-				servers = cache.listServers();
-				selected = -1;
-			}
-		}));
-
-		addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")), button -> {
-			ModConfig.get().serverPackBottom = !ModConfig.get().serverPackBottom;
-			ModConfig.get().save();
-			button.setMessage(Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")));
-
-			if (client != null && client.world != null) {
-				client.reloadResources();
-			}
-		}));
-		y += 26;
-
-		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Скрытный режим: ВКЛ"), button -> {
+		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Скрытный режим: ВЫКЛЮЧИТЬ"), button -> {
 			ModConfig.get().stealthMode = false;
 			ModConfig.get().save();
 			rebuild();

@@ -9,6 +9,7 @@ import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
@@ -21,17 +22,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.WeakHashMap;
 
 /**
  * "Прогноз брони" as a world-space label above the crosshair-targeted
  * player: one line per armor piece with remaining durability, plus the
- * summed armor value.
+ * summed armor value. The rendered state is matched back to its entity via
+ * updateRenderState — name/position heuristics break on servers with
+ * formatted display names.
  */
 @Mixin(LivingEntityRenderer.class)
 public class PlayerArmorLabelMixin {
 	private static final EquipmentSlot[] ARMOR = {
 		EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
 	};
+
+	private static final WeakHashMap<LivingEntityRenderState, LivingEntity> ELINOTPOHUE_STATE_ENTITY =
+		new WeakHashMap<>();
+
+	@Inject(
+		method = "updateRenderState(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;F)V",
+		at = @At("TAIL")
+	)
+	private void elinotpohue$captureStateEntity(
+		LivingEntity entity,
+		LivingEntityRenderState state,
+		float tickDelta,
+		CallbackInfo ci
+	) {
+		ELINOTPOHUE_STATE_ENTITY.put(state, entity);
+	}
 
 	@Inject(
 		method = "render(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V",
@@ -52,17 +72,11 @@ public class PlayerArmorLabelMixin {
 		}
 
 		MinecraftClient client = MinecraftClient.getInstance();
+		LivingEntity captured = ELINOTPOHUE_STATE_ENTITY.get(state);
 
-		if (client.targetedEntity == client.player || !(client.targetedEntity instanceof PlayerEntity target)) {
-			return;
-		}
-
-		String name = state.displayName != null ? state.displayName.getString() : null;
-
-		if (name == null || !name.equals(target.getName().getString())
-			|| Math.abs(state.x - target.getX()) > 1.0
-			|| Math.abs(state.z - target.getZ()) > 1.0
-			|| Math.abs(state.y - target.getY()) > 2.0) {
+		if (client.targetedEntity == client.player || client.targetedEntity == null
+			|| captured == null || captured != client.targetedEntity
+			|| !(captured instanceof PlayerEntity target)) {
 			return;
 		}
 

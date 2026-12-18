@@ -94,6 +94,9 @@ public class ModConfig {
 	public double friendsInvScale = 1.0;
 	public boolean friendsInvStats = false;
 
+	public boolean itemSpoof = false;
+	public String spoofSampleSnbt = "";
+
 	public static ModConfig get() {
 		if (instance == null) {
 			instance = load();

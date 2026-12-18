@@ -3,27 +3,30 @@ package org.example.ronin.serverpackcache.gui;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.example.ronin.serverpackcache.ItemSpoof;
+import org.example.ronin.serverpackcache.ModConfig;
 import org.example.ronin.serverpackcache.SkinChanger;
 
-import javax.swing.JFileChooser;
-import javax.swing.SwingUtilities;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
  * Local skin changer UI: pick a player from the world, choose a PNG skin file
  * and it replaces that player's skin for this client only (UUID-keyed). Shows
- * an isometric preview of the currently assigned skin.
+ * an isometric preview of the currently assigned skin. Also hosts the local
+ * item-component spoof controls (remember a sample item, toggle re-apply).
  */
 public class SkinChangerScreen extends Screen {
-	private static final int LIST_Y = 78;
+	private static final int LIST_Y = 104;
 	private static final int ROW_HEIGHT = 22;
 
 	private final Screen parent;
@@ -32,6 +35,7 @@ public class SkinChangerScreen extends Screen {
 	private int scrollOffset = 0;
 	private PlayerSkinType pickedModel = null;
 	private String statusMessage = null;
+	private TextFieldWidget pngField;
 
 	public SkinChangerScreen(Screen parent) {
 		super(Text.literal("Elinotpohue — Скины (локально)"));
@@ -52,7 +56,7 @@ public class SkinChangerScreen extends Screen {
 			}
 		}
 
-		addDrawableChild(new SodiumButton(20, 34, 150, 20, Text.literal("Заменить скин (PNG)..."), button -> pickPng()));
+		addDrawableChild(new SodiumButton(20, 34, 150, 20, Text.literal("Заменить скин (PNG)"), button -> pickPng()));
 		addDrawableChild(new SodiumButton(176, 34, 110, 20, modelLabel(), button -> {
 			if (pickedModel == null) {
 				pickedModel = PlayerSkinType.SLIM;
@@ -72,6 +76,25 @@ public class SkinChangerScreen extends Screen {
 			}
 		}));
 		addDrawableChild(new SodiumButton(width - 90, 34, 70, 20, Text.literal("Готово"), button -> close()));
+
+		addDrawableChild(pngField = new TextFieldWidget(textRenderer, 20, 58, 140, 18, Text.literal("имя файла png")));
+		pngField.setMaxLength(128);
+
+		addDrawableChild(new SodiumButton(166, 58, 175, 20, Text.literal("Запомнить предмет (в руке)"), button -> ItemSpoof.capture(client)));
+		addDrawableChild(new SodiumButton(347, 58, 150, 20, spoofLabel(), button -> {
+			ModConfig config = ModConfig.get();
+			config.itemSpoof = !config.itemSpoof;
+			config.save();
+			button.setMessage(spoofLabel());
+
+			if (config.itemSpoof && !ItemSpoof.hasSample()) {
+				statusMessage = "Сначала запомни предмет с нужными компонентами.";
+			}
+		}));
+		addDrawableChild(new SodiumButton(503, 58, 140, 20, Text.literal("Сбросить предмет"), button -> {
+			ItemSpoof.clear();
+			statusMessage = "Спуфф предмета сброшен.";
+		}));
 	}
 
 	private Text modelLabel() {
@@ -80,43 +103,65 @@ public class SkinChangerScreen extends Screen {
 		return Text.literal("Модель: " + name);
 	}
 
+	private Text spoofLabel() {
+		return Text.literal("Спуфф предмета: " + (ModConfig.get().itemSpoof ? "вкл" : "выкл"));
+	}
+
+	private Path pngFolder() {
+		return SkinChanger.skinsDir();
+	}
+
+	private Path pngTarget() {
+		String name = pngField != null ? pngField.getText().trim() : "";
+
+		if (name.isEmpty()) {
+			return null;
+		}
+
+		name = name.replace('\\', '/');
+
+		int slash = name.lastIndexOf('/');
+		String base = slash >= 0 ? name.substring(slash + 1) : name;
+
+		if (base.contains("..") || base.isBlank()) {
+			return null;
+		}
+
+		if (!base.toLowerCase(Locale.ROOT).endsWith(".png")) {
+			base = base + ".png";
+		}
+
+		return pngFolder().resolve(base);
+	}
+
 	private void pickPng() {
 		if (selected < 0 || selected >= players.size()) {
 			statusMessage = "Сначала выбери игрока из списка.";
 			return;
 		}
 
+		Path target = pngTarget();
+
+		if (target == null) {
+			statusMessage = "Впиши имя файла в поле слева (папка .minecraft/config/elinotpohue/skins/).";
+			return;
+		}
+
+		if (!Files.isRegularFile(target)) {
+			statusMessage = "Файл не найден: " + target.getFileName();
+			return;
+		}
+
 		UUID uuid = players.get(selected).getUuid();
 		String name = players.get(selected).getGameProfile().name();
 
-		SwingUtilities.invokeLater(() -> {
-			try {
-				JFileChooser chooser = new JFileChooser();
-				chooser.setFileFilter(new FileNameExtensionFilter("PNG скины (64x64 / 64x32)", "png"));
-
-				if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
-					return;
-				}
-
-				byte[] bytes = java.nio.file.Files.readAllBytes(chooser.getSelectedFile().toPath());
-				MinecraftClient mc = MinecraftClient.getInstance();
-
-				mc.execute(() -> {
-					try {
-						SkinChanger.setSkin(uuid, bytes, pickedModel);
-						statusMessage = "Скин заменён (локально): " + name;
-					} catch (Exception e) {
-						statusMessage = "Не удалось прочитать PNG";
-					}
-				});
-			} catch (Exception e) {
-				MinecraftClient mc = MinecraftClient.getInstance();
-
-				if (mc != null) {
-					mc.execute(() -> statusMessage = "Ошибка: " + e.getMessage());
-				}
-			}
-		});
+		try {
+			byte[] bytes = Files.readAllBytes(target);
+			SkinChanger.setSkin(uuid, bytes, pickedModel);
+			statusMessage = "Скин заменён (локально): " + name;
+		} catch (Exception e) {
+			statusMessage = "Ошибка PNG: " + e;
+		}
 	}
 
 	@Override
@@ -124,8 +169,8 @@ public class SkinChangerScreen extends Screen {
 		UiHelper.drawSodiumBackground(context, width, height);
 		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 10, UiHelper.SODIUM_ACCENT);
 		context.drawTextWithShadow(textRenderer,
-			"Замена скина только для тебя (по UUID), без ресурс-пака. Выбери игрока, затем PNG.",
-			20, 58, UiHelper.SODIUM_DIM);
+			"Скин только для тебя (по UUID). PNG кладём в .minecraft/config/elinotpohue/skins/ и пишем имя файла в поле.",
+			20, 84, UiHelper.SODIUM_DIM);
 
 		List<AbstractClientPlayerEntity> visible = players;
 
