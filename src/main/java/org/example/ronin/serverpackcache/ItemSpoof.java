@@ -15,9 +15,11 @@ import com.mojang.serialization.DataResult;
 /**
  * Local item-component spoof: remembers the full component set of a "skinned"
  * sample item (a helmet the server gave extra components to, e.g. 19-23
- * instead of 18) and re-applies those components onto the held item on demand
- * (any item type) or every tick while the toggle is on. Purely client-side —
- * the server never sees it.
+ * instead of 18). While enabled, every tick re-applies those components to
+ * every stack of the remembered item type in the inventory, so the skin
+ * survives relogs and inventory updates (moves, pickups, drops). The one-shot
+ * "replace held" action ignores item type. Purely client-side — the server
+ * never sees it.
  */
 public final class ItemSpoof {
 	private static ItemStack sample;
@@ -76,6 +78,9 @@ public final class ItemSpoof {
 		sample = held.copy();
 		restored = true;
 
+		ModConfig config = ModConfig.get();
+		config.itemSpoof = true;
+
 		try {
 			DynamicRegistryManager registryManager = client.world.getRegistryManager();
 			DataResult<NbtCompound> encoded = ItemStack.CODEC.encodeStart(
@@ -100,6 +105,7 @@ public final class ItemSpoof {
 		}
 
 		send(client, "Запомнил предмет (" + components.size() + " компонентов): " + ids);
+		send(client, "Скин закреплён за «" + Registries.ITEM.getId(held.getItem()) + "» и сам применится после перезахода.");
 	}
 
 	public static boolean applyToHeld(MinecraftClient client) {
@@ -163,17 +169,30 @@ public final class ItemSpoof {
 			return;
 		}
 
-		ItemStack held = client.player.getMainHandStack();
+		for (int i = 0; i < client.player.getInventory().size(); i++) {
+			ItemStack stack = client.player.getInventory().getStack(i);
 
-		if (held == null || held.isEmpty()
-			|| ItemStack.areItemsAndComponentsEqual(held, template)) {
-			return;
+			if (stack == null || stack.isEmpty()
+				|| stack.getItem() != template.getItem()
+				|| ItemStack.areItemsAndComponentsEqual(stack, template)) {
+				continue;
+			}
+
+			try {
+				stack.applyComponentsFrom(template.getComponents());
+			} catch (Exception ignored) {
+			}
+		}
+	}
+
+	public static String boundItem(MinecraftClient client) {
+		ItemStack template = sample(client);
+
+		if (template == null || template.isEmpty()) {
+			return null;
 		}
 
-		try {
-			held.applyComponentsFrom(template.getComponents());
-		} catch (Exception ignored) {
-		}
+		return Registries.ITEM.getId(template.getItem()).toString();
 	}
 
 	private static ItemStack sampleOrNull() {

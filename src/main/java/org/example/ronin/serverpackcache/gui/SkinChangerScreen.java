@@ -26,7 +26,7 @@ import java.util.UUID;
  * item-component spoof controls (remember a sample item, toggle re-apply).
  */
 public class SkinChangerScreen extends Screen {
-	private static final int LIST_Y = 104;
+	private static final int LIST_Y = 126;
 	private static final int ROW_HEIGHT = 22;
 
 	private final Screen parent;
@@ -176,6 +176,14 @@ public class SkinChangerScreen extends Screen {
 		context.drawTextWithShadow(textRenderer,
 			"Скин только для тебя (по UUID). PNG кладём в .minecraft/config/elinotpohue/skins/ и пишем имя файла в поле.",
 			180, 90, UiHelper.SODIUM_DIM);
+
+		String bound = ItemSpoof.boundItem(client);
+
+		if (bound != null) {
+			context.drawTextWithShadow(textRenderer,
+				"Привязка скина: " + bound + (ModConfig.get().itemSpoof ? " (авто-применение вкл)" : " (авто-применение выкл)"),
+				20, 108, UiHelper.SODIUM_TEXT);
+		}
 
 		List<AbstractClientPlayerEntity> visible = players;
 
