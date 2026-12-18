@@ -37,22 +37,23 @@ public final class Stealth {
 	}
 
 	/** Replacement for ArrayUtils.clone in the vanilla keybinds list: hides mod binds. */
-	public static Object[] filterVisibleKeys(Object[] keys) {
+	public static KeyBinding[] filterVisibleKeys(Object[] keys) {
 		if (keys == null) {
-			return keys;
+			return new KeyBinding[0];
 		}
 
-		List<Object> visible = new ArrayList<>(keys.length);
+		List<KeyBinding> visible = new ArrayList<>(keys.length);
 
 		for (Object key : keys) {
-			if (key instanceof KeyBinding binding && binding.getId() != null
-				&& binding.getId().startsWith(KEY_PREFIX)) {
-				continue;
-			}
+			if (key instanceof KeyBinding binding) {
+				if (binding.getId() != null && binding.getId().startsWith(KEY_PREFIX)) {
+					continue;
+				}
 
-			visible.add(key);
+				visible.add(binding);
+			}
 		}
 
-		return visible.toArray();
+		return visible.toArray(new KeyBinding[0]);
 	}
 }
