@@ -343,8 +343,9 @@ public class SettingsScreen extends Screen {
 	}
 
 	/**
-	 * Stealth mode exposes only the pack check/apply controls and the switch
-	 * to leave stealth: everything else stays hidden while it is active.
+	 * Stealth mode exposes only the pack check/apply controls: everything else
+	 * (tabs, toggles, the stealth switch itself) stays hidden while it is
+	 * active. Stealth is exited with its key binding, not from this screen.
 	 */
 	private void initStealth() {
 		int contentWidth = width - CONTENT_X - 20;
@@ -372,17 +373,8 @@ public class SettingsScreen extends Screen {
 				client.player.sendMessage(Text.literal("Нет выбранного сервера."), false);
 			}
 		}));
-		y += 26;
-
-		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Скрытный режим: ВЫКЛЮЧИТЬ"), button -> {
-			ModConfig.get().stealthMode = false;
-			ModConfig.get().save();
-			rebuild();
-		}));
 
 		listHeight = 0;
-
-		addDrawableChild(new SodiumButton(width - 88, height - 30, 80, 20, Text.literal("Готово"), button -> close()));
 	}
 
 	private static final String[] ENEMY_GLOW_NAMES = {"Выкл", "Враги", "Все игроки"};
