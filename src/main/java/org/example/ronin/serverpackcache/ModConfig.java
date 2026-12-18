@@ -96,6 +96,7 @@ public class ModConfig {
 
 	public boolean itemSpoof = false;
 	public String spoofSampleSnbt = "";
+	public java.util.List<String> spoofTargetSnbt = new java.util.ArrayList<>();
 
 	public static ModConfig get() {
 		if (instance == null) {

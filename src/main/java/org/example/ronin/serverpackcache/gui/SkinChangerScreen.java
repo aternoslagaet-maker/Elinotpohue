@@ -180,8 +180,10 @@ public class SkinChangerScreen extends Screen {
 		String bound = ItemSpoof.boundItem(client);
 
 		if (bound != null) {
+			int boundCount = ItemSpoof.targetCount();
 			context.drawTextWithShadow(textRenderer,
-				"Привязка скина: " + bound + (ModConfig.get().itemSpoof ? " (авто-применение вкл)" : " (авто-применение выкл)"),
+				"Привязка скина: " + bound + " (закреплено: " + boundCount
+					+ (ModConfig.get().itemSpoof ? ", авто вкл)" : ", авто выкл)"),
 				20, 108, UiHelper.SODIUM_TEXT);
 		}
 
