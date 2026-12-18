@@ -5,17 +5,18 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import org.example.ronin.serverpackcache.gui.SodiumButton;
 import net.minecraft.client.gui.widget.SliderWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.fabricmc.loader.api.FabricLoader;
 import org.example.ronin.serverpackcache.ServerPackCache;
 import org.example.ronin.serverpackcache.ServerPackInterceptor;
 
-import javax.swing.JFileChooser;
-import javax.swing.SwingUtilities;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -42,6 +43,7 @@ public class EditorCanvasScreen extends Screen {
 	private boolean squareBrush = false;
 	private boolean panning = false;
 	private String statusMessage = null;
+	private TextFieldWidget pngField;
 	private int paletteCenterX;
 	private int paletteCenterY;
 	private int canvasX;
@@ -90,11 +92,15 @@ public class EditorCanvasScreen extends Screen {
 		addDrawableChild(new SodiumButton(15 + 2 * columnWidth, bottom, columnWidth - 12, 20, Text.literal("Импорт PNG..."), button -> importPng()));
 		addDrawableChild(new SodiumButton(15 + 3 * columnWidth, bottom, columnWidth - 12, 20, Text.literal("Назад"), button -> close()));
 
-		addDrawableChild(new SodiumButton(15, bottom - 24, columnWidth - 12, 20, Text.literal("Скачать PNG..."), button -> exportPng()));
+		addDrawableChild(new SodiumButton(15, bottom - 24, columnWidth - 12, 20, Text.literal("Скачать PNG"), button -> exportPng()));
 		addDrawableChild(new SodiumButton(15 + columnWidth, bottom - 24, columnWidth - 12, 20, preview3dLabel(), button -> {
 			preview3d = !preview3d;
 			button.setMessage(preview3dLabel());
 		}));
+
+		addDrawableChild(pngField = new TextFieldWidget(textRenderer, 15 + 2 * columnWidth, bottom - 24, columnWidth * 2 - 24, 18, Text.literal("имя файла png")));
+		pngField.setMaxLength(128);
+		pngField.setText(trimToName(texturePath));
 
 		addDrawableChild(new SliderWidget(paletteCenterX - PALETTE_RADIUS, paletteCenterY + PALETTE_RADIUS + 16,
 			PALETTE_RADIUS * 2, 18, Text.literal("Кисть: " + brushSize), (brushSize - 1) / (double) (MAX_BRUSH - 1)) {
@@ -272,31 +278,49 @@ public class EditorCanvasScreen extends Screen {
 		return Text.literal(preview3d ? "3D-превью: вкл" : "3D-превью: выкл");
 	}
 
+	private Path pngFolder() {
+		return FabricLoader.getInstance().getGameDir().resolve("elinotpohue").resolve("png");
+	}
+
+	private Path pngTarget() {
+		String name = pngField != null ? pngField.getText().trim() : "";
+
+		if (name.isEmpty()) {
+			return null;
+		}
+
+		name = name.replace('\\', '/');
+
+		int slash = name.lastIndexOf('/');
+		String base = slash >= 0 ? name.substring(slash + 1) : name;
+
+		if (base.contains("..") || base.isBlank()) {
+			return null;
+		}
+
+		if (!base.toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
+			base = base + ".png";
+		}
+
+		return pngFolder().resolve(base);
+	}
+
 	private void exportPng() {
-		NativeImage image = canvas;
+		try {
+			Path target = pngTarget();
 
-		SwingUtilities.invokeLater(() -> {
-			try {
-				JFileChooser chooser = new JFileChooser();
-				chooser.setFileFilter(new FileNameExtensionFilter("PNG изображения", "png"));
-				chooser.setSelectedFile(new java.io.File(trimToName(texturePath)));
-
-				if (chooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) {
-					return;
-				}
-
-				java.io.File picked = chooser.getSelectedFile();
-				java.io.File finalTarget = picked.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")
-					? picked
-					: new java.io.File(picked.getParentFile(), picked.getName() + ".png");
-
-				image.writeTo(finalTarget.toPath());
-				client.execute(() -> statusMessage = "Сохранено: " + finalTarget.getAbsolutePath());
-			} catch (Exception e) {
-				String reason = e.toString();
-				client.execute(() -> statusMessage = "Ошибка сохранения: " + reason);
+			if (target == null) {
+				statusMessage = "Впиши имя файла в поле справа от «Скачать PNG»";
+				return;
 			}
-		});
+
+			Files.createDirectories(target.getParent());
+			canvas.writeTo(target);
+			statusMessage = "Сохранено: " + target;
+		} catch (Exception e) {
+			statusMessage = "Ошибка сохранения: " + e.toString();
+			org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to export PNG", e);
+		}
 	}
 
 	private String trimToName(String path) {
@@ -306,39 +330,34 @@ public class EditorCanvasScreen extends Screen {
 	}
 
 	private void importPng() {
-		SwingUtilities.invokeLater(() -> {
-			try {
-				JFileChooser chooser = new JFileChooser();
-				chooser.setFileFilter(new FileNameExtensionFilter("PNG изображения", "png"));
+		try {
+			Path source = pngTarget();
 
-				if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
-					return;
-				}
-
-				java.io.File picked = chooser.getSelectedFile();
-
-				if (picked == null) {
-					client.execute(() -> statusMessage = "Файл не выбран");
-					return;
-				}
-
-				byte[] bytes = java.nio.file.Files.readAllBytes(picked.toPath());
-				client.execute(() -> {
-					try {
-						NativeImage image = NativeImage.read(new ByteArrayInputStream(bytes));
-						canvas = image;
-						bindCanvasTexture();
-						layoutCanvas();
-						statusMessage = "Импортировано " + image.getWidth() + "x" + image.getHeight();
-					} catch (Exception e) {
-						statusMessage = "Не удалось прочитать PNG: " + e.toString();
-					}
-				});
-			} catch (Exception e) {
-				String reason = e.toString();
-				client.execute(() -> statusMessage = "Ошибка импорта: " + reason);
+			if (source == null) {
+				statusMessage = "Впиши имя файла в поле справа от «Скачать PNG»";
+				return;
 			}
-		});
+
+			if (!Files.isRegularFile(source)) {
+				statusMessage = "Файл не найден: " + source;
+				return;
+			}
+
+			byte[] bytes = Files.readAllBytes(source);
+
+			try {
+				NativeImage image = NativeImage.read(new ByteArrayInputStream(bytes));
+				canvas = image;
+				bindCanvasTexture();
+				layoutCanvas();
+				statusMessage = "Импортировано " + image.getWidth() + "x" + image.getHeight();
+			} catch (Exception e) {
+				statusMessage = "Не удалось прочитать PNG: " + e.toString();
+			}
+		} catch (Exception e) {
+			statusMessage = "Ошибка импорта: " + e.toString();
+			org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to import PNG", e);
+		}
 	}
 
 	private void pickColor(double mouseX, double mouseY) {
@@ -398,6 +417,7 @@ public class EditorCanvasScreen extends Screen {
 		super.render(context, mouseX, mouseY, delta);
 		context.drawCenteredTextWithShadow(textRenderer, "Редактор: " + trim(texturePath, width - 300), width / 2, 12, UiHelper.HEADER_COLOR);
 		context.drawTextWithShadow(textRenderer, "ЛКМ — рисовать, ПКМ — стирать, Alt+ЛКМ / пипетка — цвет, колесо — зум, СКМ — двигать", 20, 28, UiHelper.DIM_TEXT_COLOR);
+		context.drawTextWithShadow(textRenderer, "Импорт/экспорт PNG: папка .minecraft/elinotpohue/png, имя файла — в поле внизу справа", 20, 38, UiHelper.DIM_TEXT_COLOR);
 
 		int canvasWidth = canvas.getWidth() * scale;
 		int canvasHeight = canvas.getHeight() * scale;

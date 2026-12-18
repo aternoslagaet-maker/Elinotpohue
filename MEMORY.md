@@ -46,6 +46,11 @@
 - `Received passengers for unknown entity`, `Failed to retrieve profile key pair (401)` (не-лицензия), `Can't ping mc.splin.space` — не наши.
 - Краш `EXCEPTION_ACCESS_VIOLATION ig11icd64.dll` — нативный краш Intel-драйвера; после фикса wrong-thread наблюдать.
 
+## Уроки (не повторять)
+- **AWT/Swing в Minecraft headless**: `JFileChooser`/`FileDialog`/`Desktop` бросают `java.awt.HeadlessException` → «Ошибка сохранения: java.awt.HeadlessException». Файловые диалоги нельзя использовать; импорт/экспорт PNG делает через поле имени файла в UI + папка `.minecraft/elinotpohue/png` (EditorCanvasScreen.pngField, pngFolder()).
+- Nested jar (Player Relay) виден в Mod Menu как отдельный мод — по умолчанию это норма; сгруппирован под Elinotpohue через `"custom": {"modmenu": {"parent": "elinotpohue"}}` в fabric.mod.json ВНУТРИ вложенного jar (правится zip-ом в src/main/resources/META-INF/jars/).
+- Диагностика РП на входе: applyCachedPackForLogin пишет в чат «Применяю серверный пак из кэша (...)» или ошибку; при blockServerPacks=true ручная проверка предупреждает в чат. Если «пак не прогружается» — запросить latest.log у пользователя.
+
 ## История фиксов (кратко)
 - b9de1a7: валидация битых PNG в оверлеях; починка битого кэша при ручной проверке; простые ключи размеров — только правая рука; чекерборд в редакторе; безопасный тумблер оверлея.
 - 2617beb: хаб «Лег» (3x3 рецепты, позиция/масштаб/прозрачность); авто-рыбалка; скрытие своего поплавка.
@@ -53,5 +58,6 @@
 - Текущий (в работе): фикс «Rendersystem called from wrong thread» (mc.execute в PackUpdater.send); диагностика ошибки null при импорте/экспорте PNG; перетаскивание руки; Player-Relay nested; версия 1.1.0; MEMORY.md.
 
 ## Открытые вопросы
-- «Ошибка null» при скачивании/импорте PNG: улучшена диагностика (выводится e.toString()); ждать точный текст ошибки от пользователя, если повторится.
+- «Ошибка null» при скачивании/импорте PNG: РЕШЕНО — это был java.awt.HeadlessException от JFileChooser; заменено на поле пути + папку .minecraft/elinotpohue/png.
+- «РП не прогружается» при актуальном sha: путь применения при входе теперь пишет в чат, что делает; ждать от пользователя latest.log (строки «Применяю серверный пак из кэша», «Configuration finished», «Removing stale pack») и/или проверить настройку blockServerPacks.
 - Фризы/низкий FPS в редакторе при зуме — частично (чекерборд/clipping), следить за новыми репортами.

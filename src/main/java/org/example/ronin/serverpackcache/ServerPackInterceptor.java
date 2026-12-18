@@ -204,6 +204,7 @@ public final class ServerPackInterceptor {
 			}
 
 			if (manager == null || local == null) {
+				PackUpdater.send(MinecraftClient.getInstance(), "Не удалось применить пак из кэша (файл не найден) — пробую скачать от сервера.");
 				return;
 			}
 
@@ -212,6 +213,7 @@ public final class ServerPackInterceptor {
 			ServerPackStates.firePackChanged(manager);
 			ServerPackStates.reportAccepted(manager, packetId);
 			ServerPackStates.reportApplied(manager, packetId);
+			PackUpdater.send(MinecraftClient.getInstance(), "Применяю серверный пак из кэша (" + local.getFileName() + ").");
 			ElinotpohueLogger.LOGGER.info("Login-phase pack update postponed: cached pack {} reported as applied", local.getFileName());
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.warn("Failed to postpone pack update during login", e);

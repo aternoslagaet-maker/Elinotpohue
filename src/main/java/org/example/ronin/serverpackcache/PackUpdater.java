@@ -95,6 +95,10 @@ public final class PackUpdater {
 
 		if (!quiet) {
 			send(client, "Проверяю обновление серверного пака...");
+
+			if (ModConfig.get().blockServerPacks) {
+				send(client, "⚠ Серверные паки заблокированы в настройках Elinotpohue — пак не применится, пока не включишь их обратно.");
+			}
 		}
 
 		String url = meta.url;
@@ -525,7 +529,7 @@ public final class PackUpdater {
 		return url + separator + "elinotpohue_cb=" + stamp;
 	}
 
-	private static void send(MinecraftClient client, String message) {
+	static void send(MinecraftClient client, String message) {
 		MinecraftClient mc = client != null ? client : MinecraftClient.getInstance();
 
 		if (mc == null || mc.player == null) {
