@@ -38,7 +38,7 @@ public final class Stealth {
 
 	/** Replacement for ArrayUtils.clone in the vanilla keybinds list: hides mod binds. */
 	public static Object[] filterVisibleKeys(Object[] keys) {
-		if (!active() || keys == null) {
+		if (keys == null) {
 			return keys;
 		}
 
