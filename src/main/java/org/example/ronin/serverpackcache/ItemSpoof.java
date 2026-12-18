@@ -15,8 +15,9 @@ import com.mojang.serialization.DataResult;
 /**
  * Local item-component spoof: remembers the full component set of a "skinned"
  * sample item (a helmet the server gave extra components to, e.g. 19-23
- * instead of 18) and re-applies those components onto same-type items in the
- * local inventory every tick. Purely client-side — the server never sees it.
+ * instead of 18) and re-applies those components onto the held item on demand
+ * (any item type) or every tick while the toggle is on. Purely client-side —
+ * the server never sees it.
  */
 public final class ItemSpoof {
 	private static ItemStack sample;
@@ -101,6 +102,41 @@ public final class ItemSpoof {
 		send(client, "Запомнил предмет (" + components.size() + " компонентов): " + ids);
 	}
 
+	public static boolean applyToHeld(MinecraftClient client) {
+		if (client == null || client.player == null || client.world == null) {
+			return false;
+		}
+
+		ItemStack template = sample(client);
+
+		if (template == null || template.isEmpty()) {
+			send(client, "Сначала запомни предмет с нужными компонентами.");
+			return false;
+		}
+
+		ItemStack held = client.player.getMainHandStack();
+
+		if (held == null || held.isEmpty()) {
+			send(client, "Возьми предмет в основную руку.");
+			return false;
+		}
+
+		if (ItemStack.areItemsAndComponentsEqual(held, template)) {
+			send(client, "В руке уже предмет с этими компонентами.");
+			return true;
+		}
+
+		try {
+			held.applyComponentsFrom(template.getComponents());
+		} catch (Exception e) {
+			send(client, "Не удалось заменить компоненты: " + e);
+			return false;
+		}
+
+		send(client, "Компоненты перенесены на предмет в руке (" + held.getItem() + ").");
+		return true;
+	}
+
 	public static void clear() {
 		sample = null;
 		restored = true;
@@ -127,19 +163,16 @@ public final class ItemSpoof {
 			return;
 		}
 
-		for (int i = 0; i < client.player.getInventory().size(); i++) {
-			ItemStack stack = client.player.getInventory().getStack(i);
+		ItemStack held = client.player.getMainHandStack();
 
-			if (stack == null || stack.isEmpty()
-				|| stack.getItem() != template.getItem()
-				|| ItemStack.areItemsAndComponentsEqual(stack, template)) {
-				continue;
-			}
+		if (held == null || held.isEmpty()
+			|| ItemStack.areItemsAndComponentsEqual(held, template)) {
+			return;
+		}
 
-			try {
-				stack.applyComponentsFrom(template.getComponents());
-			} catch (Exception ignored) {
-			}
+		try {
+			held.applyComponentsFrom(template.getComponents());
+		} catch (Exception ignored) {
 		}
 	}
 

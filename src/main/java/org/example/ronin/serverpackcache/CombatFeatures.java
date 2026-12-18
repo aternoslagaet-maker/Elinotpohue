@@ -39,9 +39,9 @@ public final class CombatFeatures {
 			return 0;
 		}
 
-		double maxDistance = Math.max(8, config.enemyGlowDistance);
+		double maxDistance = config.enemyGlowDistance;
 
-		if (self.squaredDistanceTo(player) > maxDistance * maxDistance) {
+		if (maxDistance > 0 && self.squaredDistanceTo(player) > maxDistance * maxDistance) {
 			return 0;
 		}
 
@@ -89,9 +89,9 @@ public final class CombatFeatures {
 			return 0;
 		}
 
-		double maxDistance = Math.max(8, config.droppedGlowDistance);
+		double maxDistance = config.droppedGlowDistance;
 
-		if (client.player.squaredDistanceTo(entity) > maxDistance * maxDistance) {
+		if (maxDistance > 0 && client.player.squaredDistanceTo(entity) > maxDistance * maxDistance) {
 			return 0;
 		}
 

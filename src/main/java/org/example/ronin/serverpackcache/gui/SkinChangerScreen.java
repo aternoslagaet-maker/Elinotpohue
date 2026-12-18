@@ -81,7 +81,16 @@ public class SkinChangerScreen extends Screen {
 		pngField.setMaxLength(128);
 
 		addDrawableChild(new SodiumButton(166, 58, 175, 20, Text.literal("Запомнить предмет (в руке)"), button -> ItemSpoof.capture(client)));
-		addDrawableChild(new SodiumButton(347, 58, 150, 20, spoofLabel(), button -> {
+		addDrawableChild(new SodiumButton(347, 58, 175, 20, Text.literal("Заменить предмет (в руке)"), button -> {
+			if (!ItemSpoof.applyToHeld(client)) {
+				statusMessage = "Сначала запомни предмет с нужными компонентами.";
+			}
+		}));
+		addDrawableChild(new SodiumButton(528, 58, 130, 20, Text.literal("Сбросить предмет"), button -> {
+			ItemSpoof.clear();
+			statusMessage = "Спуфф предмета сброшен.";
+		}));
+		addDrawableChild(new SodiumButton(20, 84, 150, 20, spoofLabel(), button -> {
 			ModConfig config = ModConfig.get();
 			config.itemSpoof = !config.itemSpoof;
 			config.save();
@@ -90,10 +99,6 @@ public class SkinChangerScreen extends Screen {
 			if (config.itemSpoof && !ItemSpoof.hasSample()) {
 				statusMessage = "Сначала запомни предмет с нужными компонентами.";
 			}
-		}));
-		addDrawableChild(new SodiumButton(503, 58, 140, 20, Text.literal("Сбросить предмет"), button -> {
-			ItemSpoof.clear();
-			statusMessage = "Спуфф предмета сброшен.";
 		}));
 	}
 
@@ -170,7 +175,7 @@ public class SkinChangerScreen extends Screen {
 		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 10, UiHelper.SODIUM_ACCENT);
 		context.drawTextWithShadow(textRenderer,
 			"Скин только для тебя (по UUID). PNG кладём в .minecraft/config/elinotpohue/skins/ и пишем имя файла в поле.",
-			20, 84, UiHelper.SODIUM_DIM);
+			180, 90, UiHelper.SODIUM_DIM);
 
 		List<AbstractClientPlayerEntity> visible = players;
 
