@@ -1,0 +1,57 @@
+# MEMORY.md — файл памяти проекта Elinotpohue
+
+> Сверяться с этим файлом перед ответом. Обновлять/дублировать каждые ~3 ответа, даже если нового ничего нет.
+
+## Проект
+- Minecraft Fabric **клиентский** мод «Elinotpohue» для MC **1.21.11** (yarn-мэппинги).
+- Репозиторий: `github.com/aternoslagaet-maker/Elinotpohue` (GitHub App подключён).
+- Рабочая ветка: `vibe/server-pack-cache-523bf7`, PR #1 открыт (draft).
+- Клон в песочнице: `/workspace/github__aternoslagaet-maker__Elinotpohue`.
+
+## Окружение / сборка
+- JDK 21: `~/jdk21`.
+- **Gradle 8.14.3 БОЛЬШЕ НЕ РАБОТАЕТ**: fabric-loom 1.14.10 перекачан с сервера в сборке, требующей Gradle ≥9.2. Использовать:
+  `export JAVA_HOME=~/jdk21; export PATH=~/jdk21/bin:$PATH`
+  `~/.gradle/wrapper/dists/gradle-9.5.1-bin/iq79hdu3mqx29lgffhp8bfmx/gradle-9.5.1/bin/gradle -q build`
+  (если dist пропал — скачать gradle-9.5.1-bin; JDK21 — adoptium tarball).
+- Jar результата: `build/libs/elinotpohue-<version>.jar`.
+- Merged MC jar (yarn) для javap: `/home/appuser/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.6-v2/minecraft-merged-...jar` (восстанавливается первой сборкой).
+- Сборка Player-Relay: клон в `/tmp/player-relay` (github.com/HintSystem/Player-Relay), собирать его собственным wrapper'ом: `cd /tmp/player-relay && ./gradlew -q build --no-daemon` (нужен Gradle 9.5.1, jar в `build/libs/playerrelay-1.5.1+1.21.11.jar`).
+- Player-Relay встроен в наш мод как nested jar: `src/main/resources/META-INF/jars/playerrelay-1.5.1+1.21.11.jar` + `"jars"` в fabric.mod.json; добавлен depends `yet_another_config_lib_v3 >=3.8.1` (у пользователя установлен).
+
+## Версионирование
+- Схема: 1.0 → 1.1 → … → 1.10 → 2.0. Текущая: **1.1.0** (`gradle.properties: mod_version`).
+- Повышать при каждом релизе.
+
+## Предпочтения пользователя
+- Все ответы — на русском.
+- Цикл доставки: Merge PR → Ctrl+T (терминал) → `gradle build` → заменить jar в инстансе (PolyMC, `.minecraft`).
+- **TPS-метр — это ДРУГОЙ мод.** 20 TPS = идеал; НЕ винить сервер из-за 20 TPS на скрине.
+- Пользователь сразу удалил just-enough-keybinds (краш KeyBindsScreen больше не актуален).
+- Файл памяти MEMORY.md ведётся в корне репо, дублируется каждые ~3 ответа.
+
+## Важные факты по коду
+- Кэш серверного РП: `ServerPackCache`, `PackUpdater`, `CachedPackManager`; кэш-hit логируется как «CACHE HIT: serving pack …». Ручная проверка обновления сбрасывает кэш-байпас (cache busting); битый кэш чинится при ручной проверке.
+- Проверка целостности РП: PNG валидируются (bad PNG → перекачка/починка кэша), не только версия/хэш.
+- Размеры предметов: `ItemSizes`; ключи `R|fp`, `L|fp` — рука-специфичные; **простые ключи применяются только к основной руке** (размер правой руки не течёт в левую).
+- Перетаскивание руки (новое): `ModConfig.heldItemOffsets` (Map<String, List<Double>> x,y,z), `ItemSizes.heldOffset()`, применяется в `HeldItemRendererMixin` ТОЛЬКО при `renderMode.isFirstPerson()`; UI — тумблер «Перетаскивание» в `SizeScreen` + `mouseDragged(Click, deltaX, deltaY)` (X зеркалится для `L|`).
+- Thread API: `PackUpdater.send()` оборачивает `sendMessage` в `mc.execute()` — НЕ звать рендер-системы с ForkJoinPool (краш «Rendersystem called from wrong thread»).
+- Экраны: `mouseClicked(Click click, boolean doubled)`, `mouseDragged(Click click, double deltaX, double deltaY)` (1.21.11).
+- Скин-чейнджер: по UUID, локально (не через РП). 3D-превью редактора связано с ним.
+- Миксины: `src/main/resources/elinotpohue.mixins.json`.
+- Мод-ид: `elinotpohue`, entrypoints `org.example.ronin.ElinotpohueMod` / `client.ElinotpohueClient`.
+
+## Известный шум в логах (НЕ чинить, уже объяснено)
+- `Ignoring player info update for unknown player` (UPDATE_GAME_MODE/DISPLAY_NAME) — сервер присылает обновления по игрокам вне tab-list (P2P/кеш сессии); это варны ванильного клиента, не ошибка мода.
+- `Received passengers for unknown entity`, `Failed to retrieve profile key pair (401)` (не-лицензия), `Can't ping mc.splin.space` — не наши.
+- Краш `EXCEPTION_ACCESS_VIOLATION ig11icd64.dll` — нативный краш Intel-драйвера; после фикса wrong-thread наблюдать.
+
+## История фиксов (кратко)
+- b9de1a7: валидация битых PNG в оверлеях; починка битого кэша при ручной проверке; простые ключи размеров — только правая рука; чекерборд в редакторе; безопасный тумблер оверлея.
+- 2617beb: хаб «Лег» (3x3 рецепты, позиция/масштаб/прозрачность); авто-рыбалка; скрытие своего поплавка.
+- 71e3110: скин-чейнджер по UUID; изометрическое превью; 3D-превью в редакторе + экспорт PNG; xray-подсветка блоков уведомлений; фикс дельта-оверлея; cache-busting ручной проверки.
+- Текущий (в работе): фикс «Rendersystem called from wrong thread» (mc.execute в PackUpdater.send); диагностика ошибки null при импорте/экспорте PNG; перетаскивание руки; Player-Relay nested; версия 1.1.0; MEMORY.md.
+
+## Открытые вопросы
+- «Ошибка null» при скачивании/импорте PNG: улучшена диагностика (выводится e.toString()); ждать точный текст ошибки от пользователя, если повторится.
+- Фризы/низкий FPS в редакторе при зуме — частично (чекерборд/clipping), следить за новыми репортами.

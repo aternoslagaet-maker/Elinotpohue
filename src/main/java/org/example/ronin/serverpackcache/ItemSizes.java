@@ -93,56 +93,91 @@ public final class ItemSizes {
 			return null;
 		}
 
+		String key = matchingKey(stack, overrides.keySet(), mainHand);
+		return key != null ? overrides.get(key) : null;
+	}
+
+	/**
+	 * Resolves the most specific matching key for this stack among the given
+	 * keys: hand-prefixed full/short fingerprints first, then (main hand only)
+	 * plain fingerprints, item id and substring patterns.
+	 */
+	public static String matchingKey(ItemStack stack, java.util.Set<String> keys, boolean mainHand) {
+		if (keys == null || keys.isEmpty()) {
+			return null;
+		}
+
 		String full = ItemSignatures.fingerprint(stack);
 		String shortKey = ItemSignatures.shortFingerprint(stack);
 		String handPrefix = mainHand ? "R|" : "L|";
 
-		Double handSpecific = overrides.get(handPrefix + full);
-
-		if (handSpecific == null) {
-			handSpecific = overrides.get(handPrefix + shortKey);
+		if (keys.contains(handPrefix + full)) {
+			return handPrefix + full;
 		}
 
-		if (handSpecific != null) {
-			return handSpecific;
+		if (keys.contains(handPrefix + shortKey)) {
+			return handPrefix + shortKey;
 		}
 
 		if (!mainHand) {
 			return null;
 		}
 
-		Double exact = overrides.get(full);
-
-		if (exact != null) {
-			return exact;
+		if (keys.contains(full)) {
+			return full;
 		}
 
-		exact = overrides.get(shortKey);
-
-		if (exact != null) {
-			return exact;
+		if (keys.contains(shortKey)) {
+			return shortKey;
 		}
 
 		Identifier id = Registries.ITEM.getId(stack.getItem());
-		String key = id.toString();
-		exact = overrides.get(key);
+		String itemId = id.toString();
 
-		if (exact != null) {
-			return exact;
+		if (keys.contains(itemId)) {
+			return itemId;
 		}
 
-		for (Map.Entry<String, Double> entry : overrides.entrySet()) {
-			String pattern = entry.getKey().toLowerCase(Locale.ROOT);
-
+		for (String pattern : keys) {
 			if (pattern.contains("|")) {
 				continue;
 			}
 
-			if (key.contains(pattern)) {
-				return entry.getValue();
+			if (itemId.contains(pattern.toLowerCase(Locale.ROOT))) {
+				return pattern;
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Per-item hand offset [x, y, z] in first person, only for the matching hand.
+	 */
+	public static double[] heldOffset(ItemStack stack, boolean mainHand) {
+		if (stack.isEmpty() || org.example.ronin.serverpackcache.Stealth.active()) {
+			return null;
+		}
+
+		ModConfig config = ModConfig.get();
+		Map<String, java.util.List<Double>> offsets = config.heldItemOffsets;
+
+		if (offsets == null || offsets.isEmpty()) {
+			return null;
+		}
+
+		String key = matchingKey(stack, offsets.keySet(), mainHand);
+
+		if (key == null) {
+			return null;
+		}
+
+		java.util.List<Double> value = offsets.get(key);
+
+		if (value == null || value.size() < 2) {
+			return null;
+		}
+
+		return new double[]{value.get(0), value.get(1), value.size() > 2 ? value.get(2) : 0.0};
 	}
 }

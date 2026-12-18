@@ -1,6 +1,7 @@
 package org.example.ronin.serverpackcache.gui;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -14,10 +15,13 @@ import net.minecraft.util.hit.HitResult;
 import org.example.ronin.serverpackcache.ItemSignatures;
 import org.example.ronin.serverpackcache.ModConfig;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class SizeScreen extends Screen {
 	private static final double[] STEPS = {0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0};
+	private static final double DRAG_SENSITIVITY = 0.004;
 
 	private final Screen parent;
 
@@ -25,8 +29,11 @@ public class SizeScreen extends Screen {
 	private SodiumButton heldItemButton;
 	private SodiumButton droppedItemButton;
 	private SodiumButton pickButton;
+	private SodiumButton dragButton;
 	private String pickedFingerprint;
 	private String pickedLabel;
+	private boolean dragEnabled;
+	private boolean dragging;
 
 	public SizeScreen(Screen parent) {
 		super(Text.literal("Elinotpohue — Размеры предметов"));
@@ -67,7 +74,101 @@ public class SizeScreen extends Screen {
 		droppedItemButton = addDrawableChild(new SodiumButton(320, y, 118, 18, itemLabel(true), button -> cycleItemScale(true)));
 		y += 26;
 
+		dragButton = addDrawableChild(new SodiumButton(20, y, 150, 18, dragLabel(), button -> {
+			dragEnabled = !dragEnabled;
+			dragButton.setMessage(dragLabel());
+		}));
+		addDrawableChild(new SodiumButton(174, y, 150, 18, Text.literal("Сбросить смещение"), button -> resetOffset()));
+		y += 26;
+
 		addDrawableChild(new SodiumButton(width / 2 - 40, y + 16, 80, 20, Text.literal("Готово"), button -> close()));
+	}
+
+	private Text dragLabel() {
+		return Text.literal(dragEnabled ? "Перетаскивание: ВКЛ" : "Перетаскивание: выкл");
+	}
+
+	private void resetOffset() {
+		String key = activeKey();
+
+		if (key != null) {
+			ModConfig.get().heldItemOffsets.remove(key);
+			ModConfig.get().save();
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(Click click, boolean doubled) {
+		boolean handled = super.mouseClicked(click, doubled);
+
+		if (!handled && dragEnabled && activeKey() != null) {
+			dragging = true;
+			return true;
+		}
+
+		return handled;
+	}
+
+	@Override
+	public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+		if (dragging && dragEnabled) {
+			adjustOffset(deltaX, deltaY);
+			return true;
+		}
+
+		return super.mouseDragged(click, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean mouseReleased(Click click) {
+		if (dragging) {
+			dragging = false;
+			ModConfig.get().save();
+		}
+
+		return super.mouseReleased(click);
+	}
+
+	private void adjustOffset(double deltaX, double deltaY) {
+		String key = activeKey();
+
+		if (key == null) {
+			return;
+		}
+
+		Map<String, List<Double>> offsets = ModConfig.get().heldItemOffsets;
+		List<Double> offset = offsets.get(key);
+
+		if (offset == null || offset.size() < 2) {
+			offset = new ArrayList<>(List.of(0.0, 0.0, 0.0));
+		}
+
+		double mirrored = key.startsWith("L|") ? -1.0 : 1.0;
+		double x = offset.get(0) + mirrored * deltaX * DRAG_SENSITIVITY;
+		double y = offset.get(1) - deltaY * DRAG_SENSITIVITY;
+		double z = offset.size() > 2 ? offset.get(2) : 0.0;
+		x = Math.max(-1.0, Math.min(1.0, x));
+		y = Math.max(-1.0, Math.min(1.0, y));
+
+		offset.set(0, x);
+		offset.set(1, y);
+		offsets.put(key, offset);
+	}
+
+	private String offsetLabel() {
+		String key = activeKey();
+
+		if (key == null) {
+			return "смещение: —";
+		}
+
+		List<Double> offset = ModConfig.get().heldItemOffsets.get(key);
+
+		if (offset == null || offset.size() < 2) {
+			return "смещение: —";
+		}
+
+		return String.format("смещение: x %.2f, y %.2f", offset.get(0), offset.get(1));
 	}
 
 	private Text pickLabel() {
@@ -224,6 +325,8 @@ public class SizeScreen extends Screen {
 		context.drawCenteredTextWithShadow(textRenderer, "Elinotpohue — Размеры предметов", width / 2, 15, UiHelper.HEADER_COLOR);
 		context.drawTextWithShadow(textRenderer, "Возьми предмет в руку и жми «Взять предмет» — размер запомнится по предмету (учитывая NBT/имя).", 20, 30, UiHelper.DIM_TEXT_COLOR);
 		context.drawTextWithShadow(textRenderer, "Или впиши id (например diamond_sword). — = без отдельного размера (используется групповой).", 20, 40, UiHelper.DIM_TEXT_COLOR);
+		context.drawTextWithShadow(textRenderer, "Перетаскивание: выбери предмет и тяни мышью по экрану — предмет в руке сдвинется (только вид от 1-го лица).", 20, height - 24, UiHelper.DIM_TEXT_COLOR);
+		context.drawTextWithShadow(textRenderer, offsetLabel(), 20, height - 14, UiHelper.DIM_TEXT_COLOR);
 	}
 
 	@Override

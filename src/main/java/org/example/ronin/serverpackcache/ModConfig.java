@@ -74,6 +74,7 @@ public class ModConfig {
 	public double droppedScaleItems = 1.0;
 	public Map<String, Double> heldItemScales = new LinkedHashMap<>();
 	public Map<String, Double> droppedItemScales = new LinkedHashMap<>();
+	public Map<String, java.util.List<Double>> heldItemOffsets = new LinkedHashMap<>();
 
 	public String[] commandBinds = new String[6];
 	public String[] markerBinds = new String[4];

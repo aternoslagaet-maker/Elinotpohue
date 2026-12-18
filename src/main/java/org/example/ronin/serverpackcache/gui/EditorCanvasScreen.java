@@ -285,15 +285,16 @@ public class EditorCanvasScreen extends Screen {
 					return;
 				}
 
-				java.io.File target = chooser.getSelectedFile();
-				java.io.File finalTarget = target.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")
-					? target
-					: new java.io.File(target.getParentFile(), target.getName() + ".png");
+				java.io.File picked = chooser.getSelectedFile();
+				java.io.File finalTarget = picked.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")
+					? picked
+					: new java.io.File(picked.getParentFile(), picked.getName() + ".png");
 
 				image.writeTo(finalTarget.toPath());
-				client.execute(() -> statusMessage = "Сохранено: " + finalTarget.getName());
+				client.execute(() -> statusMessage = "Сохранено: " + finalTarget.getAbsolutePath());
 			} catch (Exception e) {
-				client.execute(() -> statusMessage = "Ошибка сохранения: " + e.getMessage());
+				String reason = e.toString();
+				client.execute(() -> statusMessage = "Ошибка сохранения: " + reason);
 			}
 		});
 	}
@@ -304,7 +305,8 @@ public class EditorCanvasScreen extends Screen {
 		return slash >= 0 ? path.substring(slash + 1) : path;
 	}
 
-	private void importPng() {		SwingUtilities.invokeLater(() -> {
+	private void importPng() {
+		SwingUtilities.invokeLater(() -> {
 			try {
 				JFileChooser chooser = new JFileChooser();
 				chooser.setFileFilter(new FileNameExtensionFilter("PNG изображения", "png"));
@@ -313,7 +315,14 @@ public class EditorCanvasScreen extends Screen {
 					return;
 				}
 
-				byte[] bytes = java.nio.file.Files.readAllBytes(chooser.getSelectedFile().toPath());
+				java.io.File picked = chooser.getSelectedFile();
+
+				if (picked == null) {
+					client.execute(() -> statusMessage = "Файл не выбран");
+					return;
+				}
+
+				byte[] bytes = java.nio.file.Files.readAllBytes(picked.toPath());
 				client.execute(() -> {
 					try {
 						NativeImage image = NativeImage.read(new ByteArrayInputStream(bytes));
@@ -322,11 +331,12 @@ public class EditorCanvasScreen extends Screen {
 						layoutCanvas();
 						statusMessage = "Импортировано " + image.getWidth() + "x" + image.getHeight();
 					} catch (Exception e) {
-						statusMessage = "Не удалось прочитать PNG";
+						statusMessage = "Не удалось прочитать PNG: " + e.toString();
 					}
 				});
 			} catch (Exception e) {
-				client.execute(() -> statusMessage = "Ошибка импорта: " + e.getMessage());
+				String reason = e.toString();
+				client.execute(() -> statusMessage = "Ошибка импорта: " + reason);
 			}
 		});
 	}

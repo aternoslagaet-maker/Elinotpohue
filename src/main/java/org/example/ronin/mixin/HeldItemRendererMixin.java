@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HeldItemRenderer.class)
 public class HeldItemRendererMixin {
 	private static final ThreadLocal<Float> ELINOTPOHUE_SCALE = ThreadLocal.withInitial(() -> 1.0F);
+	private static final ThreadLocal<Boolean> ELINOTPOHUE_OFFSET = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
 	@Inject(
 		method = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V",
@@ -35,6 +36,8 @@ public class HeldItemRendererMixin {
 		int light,
 		CallbackInfo ci
 	) {
+		ELINOTPOHUE_OFFSET.set(Boolean.FALSE);
+
 		if (stack.isEmpty()) {
 			ELINOTPOHUE_SCALE.set(1.0F);
 			return;
@@ -50,6 +53,16 @@ public class HeldItemRendererMixin {
 		}
 
 		ELINOTPOHUE_SCALE.set(scale);
+
+		if (renderMode.isFirstPerson()) {
+			double[] offset = ItemSizes.heldOffset(stack, isMainHandContext(renderMode));
+
+			if (offset != null && (offset[0] != 0.0 || offset[1] != 0.0 || offset[2] != 0.0)) {
+				matrices.push();
+				matrices.translate(offset[0], offset[1], offset[2]);
+				ELINOTPOHUE_OFFSET.set(Boolean.TRUE);
+			}
+		}
 
 		if (scale != 1.0F) {
 			matrices.push();
@@ -72,6 +85,11 @@ public class HeldItemRendererMixin {
 	) {
 		if (ELINOTPOHUE_SCALE.get() != 1.0F) {
 			matrices.pop();
+		}
+
+		if (ELINOTPOHUE_OFFSET.get()) {
+			matrices.pop();
+			ELINOTPOHUE_OFFSET.set(Boolean.FALSE);
 		}
 	}
 

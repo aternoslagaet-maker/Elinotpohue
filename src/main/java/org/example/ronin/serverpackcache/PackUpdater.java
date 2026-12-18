@@ -528,8 +528,18 @@ public final class PackUpdater {
 	private static void send(MinecraftClient client, String message) {
 		MinecraftClient mc = client != null ? client : MinecraftClient.getInstance();
 
-		if (mc != null && mc.player != null) {
+		if (mc == null || mc.player == null) {
+			return;
+		}
+
+		if (mc.isOnThread()) {
 			mc.player.sendMessage(Text.literal(message), false);
+		} else {
+			mc.execute(() -> {
+				if (mc.player != null) {
+					mc.player.sendMessage(Text.literal(message), false);
+				}
+			});
 		}
 	}
 }
