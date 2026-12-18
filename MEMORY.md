@@ -37,7 +37,8 @@
 - Реле: RelayState.inv — 0-8 хотбар, 9-35 основной, 36-39 броня, 40 вторая рука; echest 27. STALE_MS 15с.
 - Thread API: `PackUpdater.send()` оборачивает `sendMessage` в `mc.execute()` — НЕ звать рендер-системы с ForkJoinPool (краш «Rendersystem called from wrong thread»). send() package-visible.
 - Экраны: `mouseClicked(Click click, boolean doubled)`, `mouseDragged(Click click, double deltaX, double deltaY)` (1.21.11).
-- Скин-чейнджер: по UUID, локально (не через РП). 3D-превью редактора связано с ним.
+- Скин-чейнджер: по UUID, локально (не через РП). 3D-превью редактора связано с ним. PNG-выбор: поле имени файла (SkinChangerScreen.pngField) + папка `.minecraft/config/elinotpohue/skins/` (SkinChanger.skinsDir()); JFileChooser убран (HeadlessException).
+- Спуфф компонентов предмета: `ItemSpoof` — «Запомнить предмет (в руке)» сериализует стек в `ModConfig.spoofSampleSnbt`; тумблер `config.itemSpoof`; tick() в END_CLIENT_TICK перекидывает `template.getComponents()` через `applyComponentsFrom` на стеки того же типа в инвентаре. Чисто клиентский эффект (сервер не видит). Кнопки в SkinChangerScreen. yarn: `StringNbtReader.readCompound(String)` (НЕ parse).
 - Миксины: `src/main/resources/elinotpohue.mixins.json`.
 - Мод-ид: `elinotpohue`, entrypoints `org.example.ronin.ElinotpohueMod` / `client.ElinotpohueClient`.
 - Player Relay: исходники /tmp/player-relay (HintSystem/Player-Relay), фикс краша в PaperDollRenderer.tick (try/catch NPE); пересборка: `cd /tmp/player-relay && chmod +x gradlew && ./gradlew -q build --no-daemon`, затем modmenu-parent патч и копия jar в META-INF/jars/.
@@ -59,6 +60,7 @@
 - 2617beb: хаб «Лег» (3x3 рецепты, позиция/масштаб/прозрачность); авто-рыбалка; скрытие своего поплавка.
 - 71e3110: скин-чейнджер по UUID; изометрическое превью; 3D-превью в редакторе + экспорт PNG; xray-подсветка блоков уведомлений; фикс дельта-оверлея; cache-busting ручной проверки.
 - Текущий (в работе): фикс «Rendersystem called from wrong thread» (mc.execute в PackUpdater.send); диагностика ошибки null при импорте/экспорте PNG; перетаскивание руки; Player-Relay nested; версия 1.1.0; MEMORY.md.
+- 8e112d5: прогноз брони — PlayerArmorLabelMixin привязывает render-state к entity через WeakHashMap в updateRenderState(@TAIL) (сравнение по displayName ломалось на §-кодах astrummc); ItemSpoof (спуфф компонентов) + кнопки в SkinChangerScreen; SkinChangerScreen без Swing (HeadlessException); SettingsScreen stealth-режим = только Проверить / Применить / «Скрытный режим: ВЫКЛЮЧИТЬ» / Готово.
 
 ## Открытые вопросы
 - «Ошибка null» при скачивании/импорте PNG: РЕШЕНО — это был java.awt.HeadlessException от JFileChooser; заменено на поле пути + папку .minecraft/elinotpohue/png.
