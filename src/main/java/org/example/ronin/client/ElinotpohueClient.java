@@ -185,6 +185,8 @@ public class ElinotpohueClient implements ClientModInitializer {
 			while (stealthKey.wasPressed()) {
 				org.example.ronin.serverpackcache.Stealth.toggle(client);
 			}
+
+			org.example.ronin.serverpackcache.relay.RelayBridge.tick(client);
 		});
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> {

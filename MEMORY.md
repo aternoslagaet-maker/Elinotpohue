@@ -10,14 +10,11 @@
 
 ## Окружение / сборка
 - JDK 21: `~/jdk21`.
-- **Gradle 8.14.3 БОЛЬШЕ НЕ РАБОТАЕТ**: fabric-loom 1.14.10 перекачан с сервера в сборке, требующей Gradle ≥9.2. Использовать:
-  `export JAVA_HOME=~/jdk21; export PATH=~/jdk21/bin:$PATH`
-  `~/.gradle/wrapper/dists/gradle-9.5.1-bin/iq79hdu3mqx29lgffhp8bfmx/gradle-9.5.1/bin/gradle -q build`
-  (если dist пропал — скачать gradle-9.5.1-bin; JDK21 — adoptium tarball).
+- **Сборка**: `export JAVA_HOME=~/jdk21; export PATH=~/jdk21/bin:~/bin:$PATH` → `gradle -q build` (Gradle 9.5.1 + fabric-loom **1.17.21** в build.gradle). Loom <1.17 НЕ работает: вложенный playerrelay jar собран Loom 1.17.21 (маркер версии). Gradle 8.14.3 не работает с loom 1.17. Если дистрибутивы пропали — gradle-9.5.1-bin.zip + JDK21 (adoptium tarball).
 - Jar результата: `build/libs/elinotpohue-<version>.jar`.
 - Merged MC jar (yarn) для javap: `/home/appuser/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged/1.21.11-net.fabricmc.yarn.1_21_11.1.21.11+build.6-v2/minecraft-merged-...jar` (восстанавливается первой сборкой).
 - Сборка Player-Relay: клон в `/tmp/player-relay` (github.com/HintSystem/Player-Relay), собирать его собственным wrapper'ом: `cd /tmp/player-relay && ./gradlew -q build --no-daemon` (нужен Gradle 9.5.1, jar в `build/libs/playerrelay-1.5.1+1.21.11.jar`).
-- Player-Relay встроен в наш мод как nested jar: `src/main/resources/META-INF/jars/playerrelay-1.5.1+1.21.11.jar` + `"jars"` в fabric.mod.json; добавлен depends `yet_another_config_lib_v3 >=3.8.1` (у пользователя установлен).
+- Player-Relay встроен в наш мод как nested jar: `src/main/resources/META-INF/jars/playerrelay-1.5.1+1.21.11.jar` + `"jars"` в fabric.mod.json; добавлен depends `yet_another_config_lib_v3 >=3.8.1` (у пользователя установлен). Патчи и процедура пересборки: `player-relay-patches/README.md` (ElinotpohueBridge + фикс NPE PaperDollRenderer + modmenu-parent). Наш compileOnly: `modCompileOnly files(...)` на этот же jar в build.gradle.
 
 ## Версионирование
 - Схема: 1.0 → 1.1 → … → 1.10 → 2.0. Текущая: **1.1.0** (`gradle.properties: mod_version`).
@@ -36,6 +33,7 @@
 - Размеры предметов: `ItemSizes`; ключи `R|fp`, `L|fp` — рука-специфичные; **простые ключи применяются только к основной руке** (размер правой руки не течёт в левую).
 - Перетаскивание руки: `ModConfig.heldItemOffsets` (Map<String, List<Double>> x,y,z), `ItemSizes.heldOffset()`, применяется в `HeldItemRendererMixin` ТОЛЬКО при `renderMode.isFirstPerson()`; UI — тумблер «Перетаскивание» в `SizeScreen` + `mouseDragged(Click, deltaX, deltaY)` (X зеркалится для `L|`).
 - Хаб инвентарей друзей: `FriendsInvHud` (авто-обновление из RelayState, без команд), настройки в `RelayScreen` («Реле инвентарей...»): friendsInvHub / friendsInvOpacity / friendsInvScale / friendsInvStats (строка хп/голод/уровень — по умолчанию выкл; 3D-модель не рисуется). Рисуется в цепочке HUD под хабом легов (LegsHud.render теперь возвращает nextY).
+- **Данные для хаба идут из nested Player Relay**: `RelayBridge.tick()` (END_CLIENT_TICK, раз в секунду) → `dev.hintsystem.playerrelay.ElinotpohueBridge.listedPlayers()` заполняет RelayState, инвентари запрашиваются round-robin раз в 4с (`ElinotpohueBridge.requestInventory`). Свой P2P (RelayManager) тоже пишет в RelayState. Пользователь подключается через playerrelay — наш P2P вторичен.
 - Реле: RelayState.inv — 0-8 хотбар, 9-35 основной, 36-39 броня, 40 вторая рука; echest 27. STALE_MS 15с.
 - Thread API: `PackUpdater.send()` оборачивает `sendMessage` в `mc.execute()` — НЕ звать рендер-системы с ForkJoinPool (краш «Rendersystem called from wrong thread»). send() package-visible.
 - Экраны: `mouseClicked(Click click, boolean doubled)`, `mouseDragged(Click click, double deltaX, double deltaY)` (1.21.11).

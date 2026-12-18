@@ -37,15 +37,12 @@ public class SettingsScreen extends Screen {
 	protected void init() {
 		boolean stealth = org.example.ronin.serverpackcache.Stealth.active();
 
-		if (stealth && tab != 0) {
-			tab = 0;
+		if (stealth) {
+			initStealth();
+			return;
 		}
 
 		for (int i = 0; i < TABS.length; i++) {
-			if (stealth && i != 0) {
-				continue;
-			}
-
 			final int index = i;
 			addDrawableChild(new SodiumButton(TABS_X, LIST_Y + i * 26, TABS_W - 10, 22, Text.literal((tab == i ? "▶ " : "") + TABS[i]), button -> {
 				tab = index;
@@ -345,6 +342,78 @@ public class SettingsScreen extends Screen {
 		addDrawableChild(new SodiumButton(width - 88, height - 30, 80, 20, Text.literal("Готово"), button -> close()));
 	}
 
+	/**
+	 * Stealth mode exposes only the pack-check/apply controls: everything else
+	 * (tabs, toggles, feature screens) stays hidden while it is active.
+	 */
+	private void initStealth() {
+		int contentWidth = width - CONTENT_X - 20;
+		int colWidth = Math.max(110, (contentWidth - 10) / 2);
+		int y = 40;
+
+		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Проверить обновление пака"), button -> {
+			String key = currentServerKey();
+
+			if (key != null) {
+				button.active = false;
+				button.setMessage(Text.literal("Проверяю..."));
+				org.example.ronin.serverpackcache.PackUpdater.checkAsync(client, key, false, true);
+			} else if (client.player != null) {
+				client.player.sendMessage(Text.literal("Нет выбранного сервера."), false);
+			}
+		}));
+
+		addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Применить новый пак"), button -> {
+			String key = currentServerKey();
+
+			if (key != null) {
+				org.example.ronin.serverpackcache.PackUpdater.applyDeferredNow(client, key);
+			} else if (client.player != null) {
+				client.player.sendMessage(Text.literal("Нет выбранного сервера."), false);
+			}
+		}));
+		y += 26;
+
+		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Очистить кэш выбранного"), button -> {
+			String key = currentServerKey();
+
+			if (key != null) {
+				String packId = cache.readMeta(key).map(meta -> meta.basePackId).orElse(null);
+				org.example.ronin.serverpackcache.CachedPackManager.purgeVanillaDownloadCache(packId);
+
+				try {
+					cache.deleteServerCache(key);
+				} catch (Exception e) {
+					org.example.ronin.serverpackcache.ElinotpohueLogger.LOGGER.warn("Failed to clear cache for {}", key, e);
+				}
+
+				servers = cache.listServers();
+				selected = -1;
+			}
+		}));
+
+		addDrawableChild(new SodiumButton(CONTENT_X + colWidth + 10, y, colWidth, 20, Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")), button -> {
+			ModConfig.get().serverPackBottom = !ModConfig.get().serverPackBottom;
+			ModConfig.get().save();
+			button.setMessage(Text.literal("Порядок: сервер-пак снизу: " + (ModConfig.get().serverPackBottom ? "Вкл" : "Выкл")));
+
+			if (client != null && client.world != null) {
+				client.reloadResources();
+			}
+		}));
+		y += 26;
+
+		addDrawableChild(new SodiumButton(CONTENT_X, y, colWidth, 20, Text.literal("Скрытный режим: ВКЛ"), button -> {
+			ModConfig.get().stealthMode = false;
+			ModConfig.get().save();
+			rebuild();
+		}));
+
+		listHeight = 0;
+
+		addDrawableChild(new SodiumButton(width - 88, height - 30, 80, 20, Text.literal("Готово"), button -> close()));
+	}
+
 	private static final String[] ENEMY_GLOW_NAMES = {"Выкл", "Враги", "Все игроки"};
 	private static final String[] TRAJECTORY_NAMES = {"Выкл", "Только я", "Тиммейты", "Все"};
 
@@ -407,7 +476,7 @@ public class SettingsScreen extends Screen {
 
 		super.render(context, mouseX, mouseY, delta);
 
-		if (tab == 0 && !servers.isEmpty()) {
+		if (!org.example.ronin.serverpackcache.Stealth.active() && tab == 0 && !servers.isEmpty()) {
 			int contentWidth = width - CONTENT_X - 20;
 			int panelHeight = listHeight;
 			UiHelper.drawPanel(context, CONTENT_X, listTopY(), contentWidth, panelHeight);
