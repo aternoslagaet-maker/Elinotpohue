@@ -251,7 +251,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 				}))
 		));
 
-		ElinotpohueLogger.LOGGER.info("Server pack cache initialized (settings screen on key B)");
+		ElinotpohueLogger.LOGGER.info("Server pack cache initialized (settings screen on key B) [reload-suppression v5]");
 	}
 
 	private static KeyBinding registerKey(String name, int defaultKey) {

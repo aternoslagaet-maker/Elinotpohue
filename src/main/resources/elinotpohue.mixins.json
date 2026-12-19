@@ -8,6 +8,7 @@
 		"ClientCommonNetworkHandlerMixin",
 		"ClientCommonNetworkHandlerAccessor",
 		"MinecraftClientMixin",
+		"ReloadableResourceManagerImplMixin",
 		"ServerResourcePackManagerMixin",
 		"ServerResourcePackManagerAccessor",
 		"ServerResourcePackLoaderMixin",
