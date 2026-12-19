@@ -68,6 +68,7 @@
 - **ВАЖНО (урок)**: filterVisibleKeys ДОЛЖЕН возвращать KeyBinding[] (типизированный массив), не Object[] — ванильный код после @Redirect делает checkcast на KeyBinding[], Object[] даёт ClassCastException при открытии «Назначение клавиш» (краш был, исправлен в 05f5536). Gradle wrapper поднят до 9.5.1 (loom 1.17.21 требует plugin api 9.5.0; у пользователя был 9.2.1).
 
 ## Открытые вопросы
-- «Ошибка null» при скачивании/импорте PNG: РЕШЕНО — это был java.awt.HeadlessException от JFileChooser; заменено на поле пути + папку .minecraft/elinotpohue/png.
+- «Ошибка null» при скачивании/иморте PNG: РЕШЕНО — это был java.awt.HeadlessException от JFileChooser; заменено на поле пути + папку .minecraft/elinotpohue/png.
+- «Вход висит 10+ минут после долгого перерыва (сессия сервера истекла)»: НАЙДЕНА И ИСПРАВЛЕНА причина a516d99 — ServerPackInterceptor.intercept возвращал true даже когда applyCachedPackForLogin упал (manager==null или файл кэша не найден) → пакет пакета съедался, статус APPLIED серверу не отправлялся, сервер ждал вечно. Теперь при неудаче возвращается false → ванилла сама обрабатывает пакет (prompt/скачивание). Если повторится — нужны строки latest.log: «Login-phase cached apply failed», « применил серверный пак из кэша», «Configuration phase started».
 - «РП не прогружается» при актуальном sha: путь применения при входе теперь пишет в чат, что делает; ждать от пользователя latest.log (строки «Применяю серверный пак из кэша», «Configuration finished», «Removing stale pack») и/или проверить настройку blockServerPacks.
 - Фризы/низкий FPS в редакторе при зуме — частично (чекерборд/clipping), следить за новыми репортами.
