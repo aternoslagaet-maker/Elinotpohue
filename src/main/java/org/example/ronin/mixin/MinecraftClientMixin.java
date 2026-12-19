@@ -10,14 +10,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Any resource reload that does not go through the server pack loader (world
- * join, F3+T, pack screen changes) makes the recorded loaded-pack content
- * stale, so the next server pack reload must run for real.
+ * Every resource reload (startup, join, F3+T, pack screen) re-records which
+ * server pack content is live once its future completes, so the loader can
+ * suppress redundant pack reloads by content. The HEAD invalidation keeps the
+ * record honest when a reload fails before completion.
  */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin {
 	@Inject(method = "reloadResources()Ljava/util/concurrent/CompletableFuture;", at = @At("HEAD"))
 	private void elinotpohue$invalidateLoadedPackRecord(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
 		CachedPackManager.invalidateLoadedPacks();
+	}
+
+	@Inject(method = "reloadResources()Ljava/util/concurrent/CompletableFuture;", at = @At("RETURN"))
+	private void elinotpohue$recordLoadedPacks(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
+		CompletableFuture<Void> future = cir.getReturnValue();
+
+		if (future != null) {
+			cir.setReturnValue(future.thenRun(CachedPackManager::recordLoadedPacks));
+		}
 	}
 }

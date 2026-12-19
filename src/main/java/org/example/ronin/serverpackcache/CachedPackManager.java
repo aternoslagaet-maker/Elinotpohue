@@ -113,6 +113,8 @@ public final class CachedPackManager {
 		Map<String, String> loaded = loadedPackShas;
 
 		if (loaded == null) {
+			ElinotpohueLogger.LOGGER.info("Loaded server pack content unknown; running full server pack reload");
+
 			return false;
 		}
 
@@ -126,10 +128,12 @@ public final class CachedPackManager {
 			return false;
 		}
 
-		boolean suppress = loaded.entrySet().containsAll(current.entrySet());
+		Set<String> loadedShas = new HashSet<>(loaded.values());
+		Set<String> currentShas = new HashSet<>(current.values());
+		boolean suppress = loadedShas.containsAll(currentShas);
 
 		if (suppress) {
-			ElinotpohueLogger.LOGGER.info("Server pack reload suppressed: live packs already match loaded content ({} file(s))", current.size());
+			ElinotpohueLogger.LOGGER.info("Server pack reload suppressed: live packs already match loaded content ({} sha(s))", currentShas.size());
 		}
 
 		return suppress;
