@@ -13,10 +13,11 @@ import java.util.concurrent.CompletableFuture;
  * All resource reloads funnel through the private
  * reloadResources(boolean, LoadingContext) overload: the startup loader calls
  * it directly and the no-arg reloadResources() delegates to it. Recording the
- * live server pack content at its RETURN keeps the loader's content-based
- * reload suppression accurate for the startup load, joins, F3+T and pack
- * screen changes alike; the HEAD invalidation keeps the record honest when a
- * reload fails before completion.
+ * live server pack content at its HEAD keeps the loader's content-based reload
+ * suppression accurate — the manager already reflects exactly what the reload
+ * will load. Recording at HEAD (instead of when the returned future completes)
+ * is deliberate: the method can return a raw queued future whose real reload
+ * runs through a path that never completes the future we could hook.
  */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin {
@@ -24,20 +25,7 @@ public abstract class MinecraftClientMixin {
 		method = "reloadResources(ZLnet/minecraft/client/MinecraftClient$LoadingContext;)Ljava/util/concurrent/CompletableFuture;",
 		at = @At("HEAD")
 	)
-	private void elinotpohue$invalidateLoadedPackRecord(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
-		CachedPackManager.invalidateLoadedPacks();
-	}
-
-	@Inject(
-		method = "reloadResources(ZLnet/minecraft/client/MinecraftClient$LoadingContext;)Ljava/util/concurrent/CompletableFuture;",
-		at = @At("RETURN"),
-		cancellable = true
-	)
 	private void elinotpohue$recordLoadedPacks(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
-		CompletableFuture<Void> future = cir.getReturnValue();
-
-		if (future != null) {
-			cir.setReturnValue(future.thenRun(CachedPackManager::recordLoadedPacks));
-		}
+		CachedPackManager.recordLoadedPacks();
 	}
 }

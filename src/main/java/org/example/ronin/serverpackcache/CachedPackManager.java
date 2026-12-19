@@ -140,8 +140,9 @@ public final class CachedPackManager {
 	}
 
 	/**
-	 * Called after a real resource reload finishes: remembers which server pack
-	 * content is now in the loaded resources.
+	 * Called at the start of a resource reload: the manager already contains
+	 * exactly the pack files the reload will load, so this remembers the
+	 * content that is about to be live. Used by the reload-suppression check.
 	 */
 	public static void recordLoadedPacks() {
 		try {
