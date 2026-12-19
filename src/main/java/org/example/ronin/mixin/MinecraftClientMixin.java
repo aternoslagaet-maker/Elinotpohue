@@ -10,19 +10,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Every resource reload (startup, join, F3+T, pack screen) re-records which
- * server pack content is live once its future completes, so the loader can
- * suppress redundant pack reloads by content. The HEAD invalidation keeps the
- * record honest when a reload fails before completion.
+ * All resource reloads funnel through the private
+ * reloadResources(boolean, LoadingContext) overload: the startup loader calls
+ * it directly and the no-arg reloadResources() delegates to it. Recording the
+ * live server pack content at its RETURN keeps the loader's content-based
+ * reload suppression accurate for the startup load, joins, F3+T and pack
+ * screen changes alike; the HEAD invalidation keeps the record honest when a
+ * reload fails before completion.
  */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin {
-	@Inject(method = "reloadResources()Ljava/util/concurrent/CompletableFuture;", at = @At("HEAD"))
+	@Inject(
+		method = "reloadResources(ZLnet/minecraft/client/MinecraftClient$LoadingContext;)Ljava/util/concurrent/CompletableFuture;",
+		at = @At("HEAD")
+	)
 	private void elinotpohue$invalidateLoadedPackRecord(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
 		CachedPackManager.invalidateLoadedPacks();
 	}
 
-	@Inject(method = "reloadResources()Ljava/util/concurrent/CompletableFuture;", at = @At("RETURN"))
+	@Inject(
+		method = "reloadResources(ZLnet/minecraft/client/MinecraftClient$LoadingContext;)Ljava/util/concurrent/CompletableFuture;",
+		at = @At("RETURN"),
+		cancellable = true
+	)
 	private void elinotpohue$recordLoadedPacks(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
 		CompletableFuture<Void> future = cir.getReturnValue();
 
