@@ -214,6 +214,14 @@ public final class ServerPackInterceptor {
 				return false;
 			}
 
+			if (isSamePackAlreadyLive(manager, packetId, local)) {
+				ServerPackStates.reportAccepted(manager, packetId);
+				ServerPackStates.reportApplied(manager, packetId);
+				ElinotpohueLogger.LOGGER.info("Identical server pack {} is already live for {}; skipping re-add and resource reload", local.getFileName(), serverKey);
+
+				return true;
+			}
+
 			CachedPackManager.onIncomingPush(packetId);
 			addLocalPack(manager, packetId, local);
 			ServerPackStates.firePackChanged(manager);
@@ -225,6 +233,35 @@ public final class ServerPackInterceptor {
 			return true;
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.warn("Failed to postpone pack update during login", e);
+
+			return false;
+		}
+	}
+
+	/**
+	 * True when a non-discarded, accepted pack with the given id is already live
+	 * and its file content matches the cached file we would serve. Re-adding it
+	 * would only trigger a full resource reload (tens of seconds on weak
+	 * hardware), which makes the server kick the player before their bot check
+	 * becomes clickable — so the pack set is left untouched instead.
+	 */
+	private static boolean isSamePackAlreadyLive(ServerResourcePackManager manager, UUID packetId, Path local) {
+		PackEntryAccessor live = ServerPackStates.findEntry(manager, packetId);
+
+		if (live == null || !live.elinotpohue$isAccepted()) {
+			return false;
+		}
+
+		Path livePath = live.elinotpohue$getPath();
+
+		if (livePath == null || !Files.isRegularFile(livePath)) {
+			return false;
+		}
+
+		try {
+			return HashUtil.sha1Hex(livePath).equalsIgnoreCase(HashUtil.sha1Hex(local));
+		} catch (IOException e) {
+			ElinotpohueLogger.LOGGER.warn("Could not hash live pack {} to compare with cached copy", livePath, e);
 
 			return false;
 		}
