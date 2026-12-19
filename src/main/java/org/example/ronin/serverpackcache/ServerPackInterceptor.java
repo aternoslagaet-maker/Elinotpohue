@@ -157,8 +157,8 @@ public final class ServerPackInterceptor {
 			|| (meta.packetSha1 != null && sha.equalsIgnoreCase(meta.packetSha1));
 
 		if (known) {
-			if (ServerPackCacheState.isConfigurationActive()) {
-				applyCachedPackForLogin(serverKey, packet.id(), meta);
+			if (ServerPackCacheState.isConfigurationActive()
+				&& applyCachedPackForLogin(serverKey, packet.id(), meta)) {
 				PackUpdater.checkAsync(client, serverKey, true, false);
 				return true;
 			}
@@ -169,10 +169,14 @@ public final class ServerPackInterceptor {
 
 		ElinotpohueLogger.LOGGER.info("New server pack version for {}: sha={} (base={}, latest={})", serverKey, sha, meta.baseSha1, meta.latestSha1);
 
-		if (ServerPackCacheState.isConfigurationActive()) {
-			applyCachedPackForLogin(serverKey, packet.id(), meta);
+		if (ServerPackCacheState.isConfigurationActive()
+			&& applyCachedPackForLogin(serverKey, packet.id(), meta)) {
 			scheduleDeferredUpdate(serverKey, packet.id(), sha, url);
 			return true;
+		}
+
+		if (ServerPackCacheState.isConfigurationActive()) {
+			return false;
 		}
 
 		if (ModConfig.get().autoAcceptUpdates) {
@@ -194,7 +198,7 @@ public final class ServerPackInterceptor {
 	 * id and report it as applied immediately — the real update is prefetched
 	 * in the background and applied after joining.
 	 */
-	private static void applyCachedPackForLogin(String serverKey, UUID packetId, ServerPackCache.ServerPackMeta meta) {
+	private static boolean applyCachedPackForLogin(String serverKey, UUID packetId, ServerPackCache.ServerPackMeta meta) {
 		try {
 			ServerResourcePackManager manager = CachedPackManager.currentManager();
 			Path local = localFileForSha(serverKey, meta.latestSha1 != null ? meta.latestSha1 : meta.baseSha1);
@@ -205,7 +209,9 @@ public final class ServerPackInterceptor {
 
 			if (manager == null || local == null) {
 				PackUpdater.send(MinecraftClient.getInstance(), "Не удалось применить пак из кэша (файл не найден) — пробую скачать от сервера.");
-				return;
+				ElinotpohueLogger.LOGGER.warn("Login-phase cached apply failed for {}: manager={}, local={}", serverKey, manager, local);
+
+				return false;
 			}
 
 			CachedPackManager.onIncomingPush(packetId);
@@ -215,8 +221,12 @@ public final class ServerPackInterceptor {
 			ServerPackStates.reportApplied(manager, packetId);
 			PackUpdater.send(MinecraftClient.getInstance(), "Применяю серверный пак из кэша (" + local.getFileName() + ").");
 			ElinotpohueLogger.LOGGER.info("Login-phase pack update postponed: cached pack {} reported as applied", local.getFileName());
+
+			return true;
 		} catch (Exception e) {
 			ElinotpohueLogger.LOGGER.warn("Failed to postpone pack update during login", e);
+
+			return false;
 		}
 	}
 
