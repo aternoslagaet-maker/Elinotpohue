@@ -30,11 +30,22 @@ public abstract class ServerResourcePackLoaderMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MinecraftClient;reloadResources()Ljava/util/concurrent/CompletableFuture;")
 	)
 	private CompletableFuture<Void> elinotpohue$suppressStartupReload(MinecraftClient instance) {
-		return CachedPackManager.isStartup() ? CompletableFuture.completedFuture(null) : instance.reloadResources();
+		if (CachedPackManager.shouldSuppressServerPackReload()) {
+			return CompletableFuture.completedFuture(null);
+		}
+
+		return instance.reloadResources()
+			.thenRun(CachedPackManager::recordLoadedPacks)
+			.exceptionally(ex -> {
+				ElinotpohueLogger.LOGGER.warn("Server pack resource reload failed", ex);
+
+				return null;
+			});
 	}
 
 	@Inject(method = "initWorldPack", at = @At("HEAD"))
 	private void elinotpohue$clearServerPacksForWorld(CallbackInfo ci) {
+		CachedPackManager.invalidateLoadedPacks();
 		CachedPackManager.removeAllInternal((ServerResourcePackLoader) (Object) this);
 	}
 

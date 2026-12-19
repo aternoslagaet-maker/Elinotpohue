@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Port of the ResourcePackCached (Furq) caching core, adapted to yarn 1.21.11
@@ -45,6 +46,20 @@ public final class CachedPackManager {
 	private static volatile boolean startup;
 	private static volatile boolean internalRemove;
 	private static Path snapshotFile;
+
+	/**
+	 * SHA-1 of every server pack file present in the currently loaded resources,
+	 * keyed by file path, recorded after a real resource reload completes. When a
+	 * scheduled pack reload would load exactly this content again, the reload is
+	 * a no-op and is suppressed — on weak hardware it otherwise costs tens of
+	 * seconds at every join, which makes the server kick the player before their
+	 * bot check becomes clickable.
+	 */
+	private static volatile Map<String, String> loadedPackShas;
+	private static final Map<String, CachedSha> shaCache = new ConcurrentHashMap<>();
+
+	private record CachedSha(long size, long mtime, String sha1) {
+	}
 
 	private CachedPackManager() {
 	}
@@ -81,6 +96,101 @@ public final class CachedPackManager {
 
 	public static boolean isInternalRemove() {
 		return internalRemove;
+	}
+
+	/**
+	 * True when the resource reload the loader is about to run would load exactly
+	 * the content already loaded (or only a subset of it — removals without a
+	 * reload just leave the old textures in place). Also suppressed during boot
+	 * staging and our own internal removals, which vanilla would otherwise turn
+	 * into full reloads on the disconnect screen.
+	 */
+	public static boolean shouldSuppressServerPackReload() {
+		if (startup || internalRemove) {
+			return true;
+		}
+
+		Map<String, String> loaded = loadedPackShas;
+
+		if (loaded == null) {
+			return false;
+		}
+
+		Map<String, String> current;
+
+		try {
+			current = currentPackShas();
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Could not compare live server packs with loaded content; reloading", e);
+
+			return false;
+		}
+
+		boolean suppress = loaded.entrySet().containsAll(current.entrySet());
+
+		if (suppress) {
+			ElinotpohueLogger.LOGGER.info("Server pack reload suppressed: live packs already match loaded content ({} file(s))", current.size());
+		}
+
+		return suppress;
+	}
+
+	/**
+	 * Called after a real resource reload finishes: remembers which server pack
+	 * content is now in the loaded resources.
+	 */
+	public static void recordLoadedPacks() {
+		try {
+			loadedPackShas = currentPackShas();
+		} catch (Exception e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to record loaded server packs", e);
+		}
+	}
+
+	/**
+	 * Loaded content is no longer known (a reload happened outside the server
+	 * pack loader, e.g. entering a singleplayer world or F3+T), so the next pack
+	 * reload must run for real.
+	 */
+	public static void invalidateLoadedPacks() {
+		loadedPackShas = null;
+	}
+
+	private static Map<String, String> currentPackShas() throws IOException {
+		Map<String, String> map = new HashMap<>();
+		ServerResourcePackManager manager = currentManager();
+
+		if (manager == null) {
+			return map;
+		}
+
+		for (Object entryObj : ((ServerResourcePackManagerAccessor) manager).elinotpohue$getPacks()) {
+			PackEntryAccessor entry = (PackEntryAccessor) entryObj;
+			Path path = entry.elinotpohue$getPath();
+
+			if (entry.elinotpohue$isDiscarded() || path == null || !Files.isRegularFile(path)) {
+				continue;
+			}
+
+			map.put(path.toString(), shaOf(path));
+		}
+
+		return map;
+	}
+
+	private static String shaOf(Path path) throws IOException {
+		long size = Files.size(path);
+		long mtime = Files.getLastModifiedTime(path).toMillis();
+		CachedSha cached = shaCache.get(path.toString());
+
+		if (cached != null && cached.size() == size && cached.mtime() == mtime) {
+			return cached.sha1();
+		}
+
+		String sha = HashUtil.sha1Hex(path);
+		shaCache.put(path.toString(), new CachedSha(size, mtime, sha));
+
+		return sha;
 	}
 
 	public static void markBatchPending() {

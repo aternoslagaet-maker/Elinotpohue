@@ -3,8 +3,8 @@ package org.example.ronin.serverpackcache;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Marker;
-import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.Filter;
+import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.config.Configuration;
 import org.apache.logging.log4j.core.filter.AbstractFilter;
 import org.apache.logging.log4j.message.Message;
@@ -23,6 +23,8 @@ public final class LogNoiseFilter {
 		"Invalid path in mod resource-pack"
 	};
 
+	private static boolean installed;
+
 	private LogNoiseFilter() {
 	}
 
@@ -30,38 +32,44 @@ public final class LogNoiseFilter {
 		try {
 			LoggerContext context = (LoggerContext) LogManager.getContext(false);
 			Configuration config = context.getConfiguration();
-
-			if (config.getComponent("ElinotpohueLogNoiseFilter") != null) {
-				return;
-			}
-
-			config.addFilter(new AbstractFilter() {
-				@Override
-				public Filter.Result filter(org.apache.logging.log4j.core.LogEvent event) {
-					return drop(event.getMessage() != null ? event.getMessage().getFormattedMessage() : null);
-				}
-
-				@Override
-				public Filter.Result filter(org.apache.logging.log4j.core.Logger logger, Level level, Marker marker, String msg, Object... params) {
-					return drop(msg);
-				}
-
-				@Override
-				public Filter.Result filter(org.apache.logging.log4j.core.Logger logger, Level level, Marker marker, Object msg, Throwable t) {
-					return drop(msg != null ? msg.toString() : null);
-				}
-
-				@Override
-				public Filter.Result filter(org.apache.logging.log4j.core.Logger logger, Level level, Marker marker, Message msg, Throwable t) {
-					return drop(msg != null ? msg.getFormattedMessage() : null);
-				}
-			});
-
-			context.reconfigure();
+			AbstractFilter filter = createFilter();
+			filter.start();
+			config.addFilter(filter);
+			config.getRootLogger().addFilter(filter);
+			context.updateLoggers();
+			installed = true;
 			ElinotpohueLogger.LOGGER.info("Log noise filter installed");
 		} catch (Throwable t) {
 			ElinotpohueLogger.LOGGER.warn("Failed to install log noise filter", t);
 		}
+	}
+
+	public static boolean isInstalled() {
+		return installed;
+	}
+
+	private static AbstractFilter createFilter() {
+		return new AbstractFilter() {
+			@Override
+			public Filter.Result filter(org.apache.logging.log4j.core.LogEvent event) {
+				return drop(event.getMessage() != null ? event.getMessage().getFormattedMessage() : null);
+			}
+
+			@Override
+			public Filter.Result filter(org.apache.logging.log4j.core.Logger logger, Level level, Marker marker, String msg, Object... params) {
+				return drop(msg);
+			}
+
+			@Override
+			public Filter.Result filter(org.apache.logging.log4j.core.Logger logger, Level level, Marker marker, Object msg, Throwable t) {
+				return drop(msg != null ? msg.toString() : null);
+			}
+
+			@Override
+			public Filter.Result filter(org.apache.logging.log4j.core.Logger logger, Level level, Marker marker, Message msg, Throwable t) {
+				return drop(msg != null ? msg.getFormattedMessage() : null);
+			}
+		};
 	}
 
 	private static Filter.Result drop(String text) {
