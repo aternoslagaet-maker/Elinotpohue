@@ -54,6 +54,7 @@ public class ElinotpohueClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		org.example.ronin.serverpackcache.LogNoiseFilter.install();
 		ModConfig.get().save();
 		ServerPackCacheState.init();
 		CachedPackManager.boot(MinecraftClient.getInstance());
