@@ -27,6 +27,14 @@ public final class FriendsInvHud {
 	private static final double[] OPACITY_STEPS = {0.3, 0.5, 0.6, 0.8, 1.0};
 	private static final double[] SCALE_STEPS = {0.5, 0.75, 1.0, 1.25, 1.5};
 
+	/**
+	 * Origin used by the most recent render: the explicit dragged position when
+	 * one is stored, else the legacy stacked position. The move screen
+	 * hit-tests against these instead of recomputing the HUD stack.
+	 */
+	private static volatile int lastX;
+	private static volatile int lastY;
+
 	public static void render(DrawContext context, int startY) {
 		MinecraftClient client = MinecraftClient.getInstance();
 
@@ -51,8 +59,10 @@ public final class FriendsInvHud {
 		float scale = (float) Math.max(0.25, config.friendsInvScale);
 		int bgAlpha = alphaByte(config.friendsInvOpacity);
 		int cellAlpha = alphaByte(Math.min(1.0, config.friendsInvOpacity + 0.15));
-		int x = config.hubX;
-		int y = startY;
+		int x = config.friendsInvX >= 0 ? config.friendsInvX : config.hubX;
+		int y = config.friendsInvY >= 0 ? config.friendsInvY : startY;
+		lastX = x;
+		lastY = y;
 
 		for (org.example.ronin.serverpackcache.relay.RelayState.PlayerInfo info : players) {
 			int panelH = panelHeight(info, config);
@@ -123,6 +133,48 @@ public final class FriendsInvHud {
 	public static int panelHeight(org.example.ronin.serverpackcache.relay.RelayState.PlayerInfo info, ModConfig config) {
 		int textH = PAD + 12 + (config.friendsInvStats ? 11 : 0);
 		return textH + GRID_ROWS * (SLOT + 1) + PAD;
+	}
+
+	/**
+	 * True when the given (scaled GUI) mouse position is over one of the
+	 * inventory panels as they were last rendered. Used by the move screen.
+	 */
+	public static boolean isOverPanel(double mouseX, double mouseY) {
+		ModConfig config = ModConfig.get();
+
+		if (!config.friendsInvHub) {
+			return false;
+		}
+
+		List<org.example.ronin.serverpackcache.relay.RelayState.PlayerInfo> players =
+			org.example.ronin.serverpackcache.relay.RelayState.sorted();
+
+		if (players.isEmpty()) {
+			return false;
+		}
+
+		float scale = (float) Math.max(0.25, config.friendsInvScale);
+		double x = lastX;
+		double y = lastY;
+
+		for (org.example.ronin.serverpackcache.relay.RelayState.PlayerInfo info : players) {
+			int panelW = PAD * 2 + ARMOR_H + 4 + GRID_W + (SLOT + 2);
+			double height = Math.ceil((panelHeight(info, config) + 6) * scale);
+			double width = panelW * scale;
+
+			if (mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height) {
+				return true;
+			}
+
+			y += height;
+		}
+
+		return false;
+	}
+
+	/** Origin of the most recent render, for drag anchoring. */
+	public static int[] lastOrigin() {
+		return new int[] {lastX, lastY};
 	}
 
 	private static void drawSlot(DrawContext context, int x, int y, int cellAlpha) {

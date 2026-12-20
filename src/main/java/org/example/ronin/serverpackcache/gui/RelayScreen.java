@@ -130,6 +130,18 @@ public class RelayScreen extends Screen {
 			config.save();
 			button.setMessage(Text.literal("Хп/голод/уровень: " + UiHelper.onOff(config.friendsInvStats)));
 		}));
+
+		y += 24;
+
+		addDrawableChild(new SodiumButton(20, y, 150, 20, Text.literal("Переместить мышкой"), button ->
+			client.setScreen(new HubMoveScreen(this))));
+
+		addDrawableChild(new SodiumButton(178, y, 150, 20, Text.literal("Сбросить позицию хаба"), button -> {
+			ModConfig config = ModConfig.get();
+			config.friendsInvX = -1;
+			config.friendsInvY = -1;
+			config.save();
+		}));
 	}
 
 	private static String lanAddress() {

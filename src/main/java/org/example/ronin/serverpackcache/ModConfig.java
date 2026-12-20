@@ -93,6 +93,8 @@ public class ModConfig {
 	public double friendsInvOpacity = 0.6;
 	public double friendsInvScale = 1.0;
 	public boolean friendsInvStats = false;
+	public int friendsInvX = -1;
+	public int friendsInvY = -1;
 
 	public boolean itemSpoof = false;
 	public String spoofSampleSnbt = "";
