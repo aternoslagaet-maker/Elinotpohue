@@ -1,0 +1,31 @@
+package org.example.ronin.mixin;
+
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.entity.TntEntityRenderer;
+import net.minecraft.client.render.entity.state.TntEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.Vec3d;
+import org.example.ronin.serverpackcache.ModConfig;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(TntEntityRenderer.class)
+public class TntEntityRendererMixin {
+	@Inject(
+		method = "render(Lnet/minecraft/client/render/entity/state/TntEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V",
+		at = @At("TAIL")
+	)
+	private void elinotpohue$fuseTimer(TntEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState camera, CallbackInfo ci) {
+		if (!ModConfig.get().tntTimerEnabled || org.example.ronin.serverpackcache.Stealth.active()) {
+			return;
+		}
+
+		float fuse = Math.max(0.0F, state.fuse);
+		queue.submitLabel(matrices, new Vec3d(0.0, 1.1, 0.0), 0, Text.literal(String.format("%.1f с", fuse / 20.0F)),
+			true, state.light, state.squaredDistanceToCamera, camera);
+	}
+}

@@ -189,6 +189,20 @@ public class ServerPackCache {
 		}
 	}
 
+	public void clearEditorOverlay(String serverKey) {
+		try {
+			Files.deleteIfExists(editorOverlayPath(serverKey));
+			ServerPackMeta meta = readMeta(serverKey).orElse(null);
+
+			if (meta != null && meta.editorOverlaySha1 != null) {
+				meta.editorOverlaySha1 = null;
+				writeMeta(serverKey, meta);
+			}
+		} catch (IOException e) {
+			ElinotpohueLogger.LOGGER.warn("Failed to clear editor overlay for {}", serverKey, e);
+		}
+	}
+
 	public void saveOverlayMeta(String serverKey, String overlaySha, int fileCount, long bytes) throws IOException {
 		ServerPackMeta meta = readMeta(serverKey).orElseGet(ServerPackMeta::new);
 		meta.overlaySha1 = overlaySha;
@@ -232,7 +246,7 @@ public class ServerPackCache {
 	public void storeBase(String serverKey, String sha, String url, String packId, Path downloadedFile) throws IOException {
 		Path base = basePath(serverKey);
 		Files.createDirectories(base.getParent());
-		Files.move(downloadedFile, base, StandardCopyOption.REPLACE_EXISTING);
+		Files.copy(downloadedFile, base, StandardCopyOption.REPLACE_EXISTING);
 
 		ServerPackMeta meta = new ServerPackMeta();
 		meta.baseSha1 = sha != null ? sha : HashUtil.sha1Hex(base);
@@ -487,6 +501,9 @@ public class ServerPackCache {
 		public long overlayBytes;
 		public List<String> appliedPaths;
 		public String version;
+		public long lastUpdateCheck;
+		public String packetSha1;
+		public boolean knownBadContent;
 
 		public JsonObject toJson() {
 			JsonObject json = new JsonObject();
@@ -500,6 +517,9 @@ public class ServerPackCache {
 			json.addProperty("overlayFileCount", overlayFileCount);
 			json.addProperty("overlayBytes", overlayBytes);
 			json.addProperty("version", version);
+			json.addProperty("lastUpdateCheck", lastUpdateCheck);
+			json.addProperty("packetSha1", packetSha1);
+			json.addProperty("knownBadContent", knownBadContent);
 
 			if (appliedPaths != null) {
 				JsonArray paths = new JsonArray();
@@ -526,6 +546,9 @@ public class ServerPackCache {
 			meta.overlayFileCount = json.has("overlayFileCount") ? json.get("overlayFileCount").getAsInt() : 0;
 			meta.overlayBytes = json.has("overlayBytes") ? json.get("overlayBytes").getAsLong() : 0L;
 			meta.version = stringOrNull(json, "version");
+			meta.lastUpdateCheck = json.has("lastUpdateCheck") ? json.get("lastUpdateCheck").getAsLong() : 0L;
+			meta.packetSha1 = stringOrNull(json, "packetSha1");
+			meta.knownBadContent = json.has("knownBadContent") && json.get("knownBadContent").getAsBoolean();
 
 			if (json.has("appliedPaths") && json.get("appliedPaths").isJsonArray()) {
 				meta.appliedPaths = new ArrayList<>();

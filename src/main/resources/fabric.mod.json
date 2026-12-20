@@ -19,10 +19,16 @@
 	"mixins": [
 		"elinotpohue.mixins.json"
 	],
+	"jars": [
+		{
+			"file": "META-INF/jars/playerrelay-1.5.1+1.21.11.jar"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~1.21.11",
 		"java": ">=21",
-		"fabric-api": "*"
+		"fabric-api": "*",
+		"yet_another_config_lib_v3": ">=3.8.1"
 	}
 }

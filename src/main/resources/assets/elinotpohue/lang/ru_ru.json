@@ -1,0 +1,21 @@
+{
+	"key.elinotpohue.settings": "Открыть настройки Elinotpohue",
+	"key.elinotpohue.particles": "Вкл/выкл частицы",
+	"key.elinotpohue.xprepair": "Починка бронёй (пузырьки XP)",
+	"key.elinotpohue.cmd1": "Команда/бинд 1",
+	"key.elinotpohue.cmd2": "Команда/бинд 2",
+	"key.elinotpohue.cmd3": "Команда/бинд 3",
+	"key.elinotpohue.cmd4": "Команда/бинд 4",
+	"key.elinotpohue.cmd5": "Команда/бинд 5",
+	"key.elinotpohue.cmd6": "Команда/бинд 6",
+	"key.elinotpohue.marker1": "Метка 1 (СКМ по умолчанию)",
+	"key.elinotpohue.marker2": "Метка 2",
+	"key.elinotpohue.marker3": "Метка 3",
+	"key.elinotpohue.marker4": "Метка 4",
+	"key.elinotpohue.pie": "Пирог (F3 + подсветка trial-спавнеров)",
+	"key.elinotpohue.glowselect": "Подсветка: выбрать предмет (прицел/рука)",
+	"key.elinotpohue.glowclear": "Подсветка: очистить выбранные предметы",
+	"key.elinotpohue.glowall": "Подсветка: подсветить ВСЕ предметы (вкл/выкл)",
+	"key.elinotpohue.relay": "Реле инвентарей (окно)",
+	"key.elinotpohue.markerdrop": "Свои метки: поставить метку здесь"
+}

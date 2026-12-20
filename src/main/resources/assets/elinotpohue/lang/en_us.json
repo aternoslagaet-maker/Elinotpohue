@@ -1,0 +1,21 @@
+{
+	"key.elinotpohue.settings": "Open Elinotpohue settings",
+	"key.elinotpohue.particles": "Toggle particles",
+	"key.elinotpohue.xprepair": "Repair armor (XP bottles)",
+	"key.elinotpohue.cmd1": "Command bind 1",
+	"key.elinotpohue.cmd2": "Command bind 2",
+	"key.elinotpohue.cmd3": "Command bind 3",
+	"key.elinotpohue.cmd4": "Command bind 4",
+	"key.elinotpohue.cmd5": "Command bind 5",
+	"key.elinotpohue.cmd6": "Command bind 6",
+	"key.elinotpohue.marker1": "Marker 1 (MMB default)",
+	"key.elinotpohue.marker2": "Marker 2",
+	"key.elinotpohue.marker3": "Marker 3",
+	"key.elinotpohue.marker4": "Marker 4",
+	"key.elinotpohue.pie": "Pie (F3 + trial spawner highlight)",
+	"key.elinotpohue.glowselect": "Item glow: select item (crosshair/hand)",
+	"key.elinotpohue.glowclear": "Item glow: clear selected items",
+	"key.elinotpohue.glowall": "Item glow: highlight ALL items (toggle)",
+	"key.elinotpohue.relay": "Inventory relay (open window)",
+	"key.elinotpohue.markerdrop": "Custom markers: drop a marker here"
+}
